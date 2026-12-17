@@ -134,9 +134,9 @@ The bootstrapping procedure involves the following steps:
     \item Enforce monotonicity using successive maximization to calculate the adjusted $p$-value:
             \begin{align}
                 p^{adj}_1&=r_1 \nonumber \\
-                p^{adj}_2&=\max(r_1,r_2) \nonumber \\[-.1cm]
+                p^{adj}_2&=\max(p^{adj}_1,r_2) \nonumber \\[-.1cm]
                 &\vdots \nonumber  \\
-                p^{adj}_K&=\max(r_{K-1},r_K) \nonumber
+                p^{adj}_K&=\max(p^{adj}_{K-1},r_K) \nonumber
             \end{align}    
     
 \end{enumerate}
