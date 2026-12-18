@@ -71,6 +71,8 @@ If only one {it:varname} is specified, {cmd:wyoung} applies it to all {it:model}
 
 {p 4 8 2}
 {cmdab:r:eps(}{it:#}{cmd:)} perform # bootstraps/permutations for resampling; default is {cmd:reps(100)}.
+If a {it:p}-value cannot be calculated in a replication (for example, because the coefficient is omitted from the model in that sample), then {cmd:wyoung} issues a warning, drops that replication, 
+and calculates the Westfall-Young adjusted {it:p}-values using the complete replications only.
 
 {p 4 8 2}
 {cmd:seed(}{it:#}{cmd:)} sets the random-number seed. Specifying this option is equivalent to typing the following command prior to calling {cmd:wyoung}:
@@ -265,6 +267,12 @@ sizes across bootstraps/permutations.
 
 {p 4 4 2}Specifying the {cmd: replace} option will replace data in memory with {cmd:wyoung} results.
 In addition, {cmd: wyoung} stores the following in {cmd: r()}:
+
+{p 4 4 2}Scalars
+
+{p 8 8 2}{cmd:r(N_reps)}    {space 2} number of complete replications
+
+{p 8 8 2}{cmd:r(N_misreps)} {space 0} number of incomplete replications (dropped)
 
 {p 4 4 2}Macros
 

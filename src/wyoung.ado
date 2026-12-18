@@ -577,6 +577,31 @@ program define wyoung, rclass
 		***
 		use "`bs'", clear
 
+		* A resampled p-value is missing when it cannot be calculated (e.g., the coefficient is omitted from the model in that sample).
+		* Following -bootstrap-, drop these incomplete replications and base the adjusted p-values on the complete replications only.
+		qui gen byte pstar_missing = mi(pstar)
+		sort i k
+		qui by i: egen byte incomplete = max(pstar_missing)
+		qui count if incomplete==1 & k==1
+		local N_misreps = r(N)
+		local N_reps = `N' - `N_misreps'
+		if `N_misreps'>0 {
+
+			if `N_reps'==0 {
+				noi di as error _n "p-values could not be calculated in any of the `N' replications"
+				exit 504
+			}
+
+			noi di as error _n "Warning: one or more p-values could not be calculated in `N_misreps' of `N' replications; adjusted p-values are based on the `N_reps' complete replications"
+			qui forval k = 1/`K' {
+				count if pstar_missing==1 & k==`k'
+				if r(N)>0 noi di as text "    p-value missing in " as result r(N) as text " replications: " as result `"`cmdline_`k''"' as text ", familyp: " as result `"`familyp_`k''"'
+			}
+
+			qui drop if incomplete==1
+		}
+		drop pstar_missing incomplete
+
 		* Step 2(b). Enforce monotonicity with successive minima to produce step-down p-values. Include -k in the sort to break ties in the same order as in step 5 ("sort p k").
 		gsort i -p -k
 		qui by i: gen qstar = pstar if _n==1
@@ -591,8 +616,8 @@ program define wyoung, rclass
 		qui gen counter  = qstar <=p
 		qui gen counter1 = qstar1<=p
 		collapse (sum) counter* `Nstats', by(k) fast
-		qui gen pwyoung  = counter /`N'
-		qui gen pwyoung1 = counter1/`N'
+		qui gen pwyoung  = counter /`N_reps'
+		qui gen pwyoung1 = counter1/`N_reps'
 		drop counter*
 		
 		assert pwyoung<=pwyoung1
@@ -687,7 +712,12 @@ program define wyoung, rclass
 	* Return values
 	******
 	return matrix table `mat'
-	
+
+	if "`resampling'"!="noresampling" {
+		return scalar N_reps = `N_reps'
+		return scalar N_misreps = `N_misreps'
+	}
+
 	return local cmdline `user_cmd'
 	return local cmd wyoung
 end

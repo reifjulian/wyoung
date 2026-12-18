@@ -724,5 +724,68 @@ foreach v in pwyoung pwyoung1 pbonf psidak {
 }
 assert pwyoung==pwyoung1
 
+*******************************
+* Replications where a p-value cannot be calculated are dropped
+*******************************
+
+* No incomplete replications
+sysuse auto, clear
+wyoung mpg headroom turn, cmd("regress OUTCOMEVAR displacement length") familyp(displacement) reps(50) seed(20)
+assert r(N_reps)==50
+assert r(N_misreps)==0
+
+* noresampling does not return replication counts
+sysuse auto, clear
+wyoung mpg headroom turn, cmd("regress OUTCOMEVAR displacement length") familyp(displacement) noresampling
+assert mi(r(N_reps)) & mi(r(N_misreps))
+
+* Rare treatment: the coefficient is omitted in some bootstrap samples. Compare to manual calculation
+sysuse auto, clear
+gen byte rare = _n<=2
+regress mpg rare
+local b = _b[rare]
+local p = r(table)[4,1]
+set seed 3
+local n_complete = 0
+local n_missing = 0
+local counter = 0
+forval i = 1/50 {
+	preserve
+	bsample
+	qui regress mpg rare
+	qui test rare == `b'
+	if mi(r(p)) local ++n_missing
+	else {
+		local ++n_complete
+		if float(r(p))<=float(`p') local ++counter
+	}
+	restore
+}
+assert `n_missing'>0 & `n_complete'>0
+
+sysuse auto, clear
+gen byte rare = _n<=2
+wyoung mpg, cmd(regress OUTCOMEVAR rare) familyp(rare) reps(50) seed(3) replace
+assert r(N_misreps)==`n_missing'
+assert r(N_reps)==`n_complete'
+assert abs(pwyoung - `counter'/`n_complete')<0.0000001
+
+* Multiple hypotheses: a replication is dropped if any of its p-values is missing
+sysuse auto, clear
+gen byte rare = _n<=2
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR rare) familyp(rare) reps(50) seed(3) detail
+assert r(N_misreps)==`n_missing'
+assert r(N_reps)==`n_complete'
+
+* Error if no replication is complete
+cap program drop zeroshuffle
+program define zeroshuffle
+	syntax varname [, *]
+	replace `varlist' = 0
+end
+sysuse auto, clear
+rcof noi wyoung mpg headroom, cmd(regress OUTCOMEVAR foreign) familyp(foreign) permute(foreign) permuteprogram(zeroshuffle) reps(10) seed(20)
+assert _rc==504
+
 
 ** EOF
