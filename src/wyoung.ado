@@ -577,8 +577,8 @@ program define wyoung, rclass
 		***
 		use "`bs'", clear
 
-		* Step 2(b). Enforce monotonicity with successive minima to produce step-down p-values. Include k in the sort to break ties.
-		gsort i -p k	
+		* Step 2(b). Enforce monotonicity with successive minima to produce step-down p-values. Include -k in the sort to break ties in the same order as in step 5 ("sort p k").
+		gsort i -p -k
 		qui by i: gen qstar = pstar if _n==1
 		qui by i: replace qstar = min(qstar[_n-1],pstar) if _n>1
 		

@@ -697,5 +697,32 @@ foreach v of varlist p* {
 	assert abs(`v' - new_`v')<0.0000001
 }
 
+*******************************
+* Tied p-values must receive the same adjusted p-values
+*******************************
+
+* Two identical hypotheses
+sysuse auto, clear
+expand 2, gen(copy)
+wyoung turn, cmd(regress OUTCOMEVAR displacement length) familyp(displacement) subgroup(copy) reps(200) seed(1) replace
+assert _N==2
+assert p[1]==p[2]
+foreach v in pwyoung pbonf psidak {
+	assert `v'[1]==`v'[2]
+}
+assert pwyoung>p
+
+* Three identical hypotheses, with single-step values
+sysuse auto, clear
+expand 3
+bysort make: gen byte copy = _n
+wyoung turn, cmd(regress OUTCOMEVAR displacement length) familyp(displacement) subgroup(copy) reps(200) seed(1) singlestep replace
+assert _N==3
+assert p[1]==p[2] & p[2]==p[3]
+foreach v in pwyoung pwyoung1 pbonf psidak {
+	assert `v'[1]==`v'[2] & `v'[2]==`v'[3]
+}
+assert pwyoung==pwyoung1
+
 
 ** EOF
