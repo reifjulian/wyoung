@@ -18,3 +18,6 @@
 # Intermediate output from parallel simulation batches
 documentation/simulations/output/batches/
 documentation/simulations/output/logs/
+
+# Reference documents (not distributed)
+auxiliary/
