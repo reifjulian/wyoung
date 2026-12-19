@@ -519,6 +519,43 @@ gen clusterid = mod(_n,10)
 rcof noi wyoung mpg headroom turn, cmd(regress OUTCOMEVAR foreign length) familyp(foreign) reps(100) seed(20) permute(foreign) cluster(clusterid) replace
 assert _rc==9
 
+* Two permutation variables with clustering. The check for constant treatment within clusters must not change the sort order of the data
+sysuse auto, clear
+gen clusterid = mod(_n,10)
+bysort clusterid (make): gen byte t1 = foreign[1]
+by clusterid: gen byte t2 = rep78[1]>3
+sort price
+gen long n0 = _n
+wyoung mpg headroom, cmd(regress OUTCOMEVAR t1 t2 length) familyp(t1 t2) reps(10) seed(20) permute(t1 t2) cluster(clusterid)
+assert n0==_n
+assert "`: sortedby'"=="price"
+
+* Generate error if the second permutation variable is not constant within a cluster
+rcof noi wyoung mpg headroom, cmd(regress OUTCOMEVAR t1 foreign length) familyp(t1 foreign) reps(10) seed(20) permute(t1 foreign) cluster(clusterid)
+assert _rc==9
+assert n0==_n
+assert "`: sortedby'"=="price"
+
+* Observations with a missing cluster value are treated as one cluster, so treatment must be constant among them
+replace clusterid = . if clusterid<=5
+qui sum t1 if mi(clusterid)
+assert r(sd)>0
+rcof noi wyoung mpg headroom, cmd(regress OUTCOMEVAR t1 t2 length) familyp(t1 t2) reps(10) seed(20) permute(t1 t2) cluster(clusterid)
+assert _rc==9
+
+sysuse auto, clear
+gen clusterid = mod(_n,10)
+bysort clusterid (make): gen byte t1 = foreign[1]
+by clusterid: gen byte t2 = rep78[1]>3
+sort price
+gen long n0 = _n
+
+* Same checks with strata
+gen byte st = clusterid<5
+wyoung mpg headroom, cmd(regress OUTCOMEVAR t1 t2 length) familyp(t1 t2) reps(10) seed(20) permute(t1 t2) cluster(clusterid) strata(st)
+assert n0==_n
+assert "`: sortedby'"=="price"
+
 
 * Custom program (replicates permute1 example)
 cap program drop myshuffle

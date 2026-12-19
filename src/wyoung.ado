@@ -78,18 +78,15 @@ program define wyoung, rclass
 			local idcluster_option "idcluster(`id_cluster')"
 		}
 		
-		* Permutation var must be constant within strata/cluster groups (within-group stdev should be 0)
+		* Permutation vars must be constant within strata/cluster groups
 		if "`permute'"!="" {
-			tempvar group
-			egen long `group' = group(`strata' `cluster')
 			foreach v of varlist `permute' {
-				qui loneway `permute' `group'
-				if r(sd_w) != 0 & !mi(r(sd_w)) {
-					di as err "permutation variable `permute' is not constant within clusters"
+				cap _wyoung_assert_constant `v', by(`strata' `cluster')
+				if _rc {
+					di as err "permutation variable `v' is not constant within clusters"
 					exit 9
 				}
 			}
-			drop `group'
 		}
 	}
 	
@@ -720,6 +717,14 @@ program define wyoung, rclass
 
 	return local cmdline `user_cmd'
 	return local cmd wyoung
+end
+
+* Assert that a variable is constant within groups. sortpreserve leaves the sort order of the data unchanged, which matters because resampling results depend on it
+program define _wyoung_assert_constant, sortpreserve
+
+	syntax varname, by(varlist)
+
+	bysort `by' (`varlist'): assert `varlist'[1]==`varlist'[_N]
 end
 
 * Default permutation program
