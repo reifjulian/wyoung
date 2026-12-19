@@ -13,6 +13,8 @@ This command was developed as part of the [Illinois Workplace Wellness Study](ht
 
 ## Installation
 
+`wyoung` requires Stata version 16 or later.
+
 Type `which wyoung` at the Stata prompt to determine your current version number. To install the most recent version, copy and paste the following line of code:
 
 ```stata

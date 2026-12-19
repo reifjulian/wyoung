@@ -62,7 +62,7 @@ The main program follows these steps:
 
 ### Key Coding Patterns
 
-- Requires Stata version 13+ (`version 13`)
+- Requires Stata version 16+ (`version 16`); `set fvbase`, used to expand `familyp()`, is documented from Stata 16 on
 - Uses Mata for string operations (e.g., `mata: st_local("cmd", strtrim(...))`)
 - Heavy use of `tempvar`, `tempname`, `tempfile` for scratch data
 - `preserve`/`restore` blocks for safe data manipulation during resampling

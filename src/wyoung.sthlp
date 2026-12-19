@@ -138,6 +138,8 @@ Specifying {cmd:familypexp} increases the set of possible hypothesis tests, but 
 This method leverages resampling techniques, such as bootstrapping (sampling with replacement) or permutation (shuffling), to adjust the standard {it:p}-values obtained from model estimation. 
 It also computes the Bonferroni-Holm and Sidak-Holm adjusted {it:p}-values.
 
+{p 4 4 2}{cmd:wyoung} requires Stata version 16 or later.
+
 {p 4 4 2}The family-wise error rate (FWER) is the probability of rejecting at least one true null hypothesis---commonly referred to as making a "false discovery"---within a "family" of hypotheses. 
 A procedure is said to provide {it:strong control} of the FWER if it maintains the error rate at or below a specified level regardless of how many of the hypotheses are true. 
 In contrast, {it:weak control} of the FWER applies only under the assumption that all hypotheses are true, i.e., when the complete null hypothesis holds.

@@ -22,7 +22,7 @@
 
 program define wyoung, rclass
 
-	version 13
+	version 16
 
 	* Syntax 1: one model with multiple outcomes (and possibly multiple controls and subgroups)
 	syntax [varlist(default=none)], cmd(string) familyp(string) [Reps(numlist int max=1 >0) BOOTstraps(numlist int max=1 >0) weights(varlist) noRESAMPling seed(numlist max=1) strata(varlist) cluster(varlist) subgroup(varname numeric) controls(string asis) controlsinteract(string asis) force detail SINGLEstep familypexp permute(varlist) PERMUTEProgram(string) replace]
@@ -730,11 +730,22 @@ program define wyoung, rclass
 	
 	mkmat coef stderr p*, matrix(`mat')
 	
+	* Label the rows of the matrix with outcome:familyp, when these are valid matrix row names (e.g., familyp is not an expression)
+	local rownames ""
+	local roweqs ""
+	forval k = 1/`K' {
+		local rownames `"`rownames' `familyp_`k''"'
+		local roweqs "`roweqs' `outcomevar_`k''"
+	}
+	if `: word count `rownames''==`K' cap matrix rownames `mat' = `rownames'
+	if `: word count `roweqs''==`K'   cap matrix roweq    `mat' = `roweqs'
+	
 	if "`replace'"=="replace" restore, not
 	
 	******
-	* Return values
+	* Return values. Clear e(), which otherwise contains the last model that was estimated
 	******
+	ereturn clear
 	return matrix table `mat'
 
 	if "`resampling'"!="noresampling" {

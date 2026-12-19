@@ -1010,4 +1010,23 @@ rcof noi wyoung mpg headroom, cmd(regress OUTCOMEVAR foreign) familyp(foreign) p
 assert _rc==504
 
 
+*******************************
+* Stored results
+*******************************
+
+* Rows of r(table) are labeled outcome:familyp. e() is cleared
+sysuse auto, clear
+wyoung mpg headroom, cmd(regress OUTCOMEVAR displacement length) familyp(displacement length) reps(5) seed(20)
+matrix A = r(table)
+assert "`: rowfullnames A'"=="mpg:displacement headroom:displacement mpg:length headroom:length"
+assert "`: colnames A'"=="coef stderr p pwyoung pbonf psidak"
+assert "`e(cmd)'"==""
+assert "`r(cmd)'"=="wyoung"
+
+* An expression in familyp() is not a valid row name
+wyoung mpg headroom, cmd(regress OUTCOMEVAR displacement length) familyp(_b[displacement] + _b[length]) familypexp reps(5) seed(20)
+matrix A = r(table)
+assert "`: rowfullnames A'"=="mpg:r1 headroom:r2"
+
+
 ** EOF
