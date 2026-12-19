@@ -124,13 +124,19 @@ program define wyoung, rclass
 	
 		* Split out cmd name and cmd options
 		gettoken permutecmd 0: permuteprogram, parse(" ,")
-		syntax [, *]
+		cap syntax [, *]
+		if _rc {
+			di as error "invalid syntax for option permuteprogram(); options must follow a comma, e.g., {bf:permuteprogram(myprogram, myoption)}"
+			exit 198
+		}
 		local permutecmd_options `"`options'"'
 		
-		* Confirm valid program was passed as argument
-		cap which `permute_cmd'
-		if !_rc {
-			qui program list `program_name'
+		* Confirm valid program was passed as argument. The program can be loaded in memory (e.g., defined in a do-file) or stored in an ado-file
+		cap program list `permutecmd'
+		if _rc cap which `permutecmd'
+		if _rc & "`permutecmd'"!="_wyoung_shuffle" {
+			di as error "permuteprogram(): program " as result "`permutecmd'" as error " not found"
+			exit 199
 		}
 	}
 	else local permutecmd _wyoung_shuffle
@@ -761,18 +767,22 @@ program define _wyoung_shuffle
 	* Reshuffle these first observations within strata, and take the treatment status from the observation which was at this position before
 	gen double `randsort' = runiform()
 	sort `strata' `clfirst' `randsort', stable
+	local j = 0
 	foreach var in `varlist' {		
-		tempvar new`var'
+		local j = `j'+1
+		tempvar new`j'
 		local type : type `var'
-		by `strata' `clfirst': gen `type' `new`var'' = `var'[`n_init']
+		by `strata' `clfirst': gen `type' `new`j'' = `var'[`n_init']
 	}
 	
 	* Copy treatment status to all observations in the same cluster
 	sort `strata' `cluster' `clfirst', stable
+	local j = 0
 	foreach var in `varlist' {
-		by `strata' `cluster': replace `new`var'' = `new`var''[_n-1] if mi(`new`var'')
+		local j = `j'+1
+		by `strata' `cluster': replace `new`j'' = `new`j''[_n-1] if mi(`new`j'')
 		drop `var'
-		ren `new`var'' `var'
+		ren `new`j'' `var'
 	}
 end
 

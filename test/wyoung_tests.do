@@ -613,6 +613,15 @@ assert _rc==198
 wyoung mpg headroom, cmd(reghdfe OUTCOMEVAR weight length, noabsorb vce(cluster turn trunk)) familyp(weight) reps(20) seed(20) cluster(trunk)
 assert r(N_reps)==20
 
+* Long names for permutation variables (32 characters is the maximum length of a variable name)
+sysuse auto, clear
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR foreign length) familyp(foreign) reps(10) seed(20) permute(foreign)
+matrix A = r(table)
+gen byte treatment_indicator_w_a_longname = foreign
+assert strlen("treatment_indicator_w_a_longname")==32
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR treatment_indicator_w_a_longname length) familyp(treatment_indicator_w_a_longname) reps(10) seed(20) permute(treatment_indicator_w_a_longname)
+assert mreldif(A,r(table))==0
+
 * Custom program (replicates permute1 example)
 cap program drop myshuffle
 program define myshuffle
@@ -643,6 +652,16 @@ cf _all using "compare/permute1.dta"
 sysuse auto, clear
 rcof noi wyoung mpg headroom turn, cmd(regress OUTCOMEVAR foreign length) familyp(foreign) reps(100) seed(20) permute(foreign) permuteprogram(myshuffle2) replace
 assert _rc==199
+
+* Options in permuteprogram() must follow a comma
+sysuse auto, clear
+rcof noi wyoung mpg headroom turn, cmd(regress OUTCOMEVAR foreign length) familyp(foreign) reps(10) seed(20) permute(foreign) permuteprogram(myshuffle options)
+assert _rc==198
+
+* The default permutation program can be specified explicitly
+sysuse auto, clear
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR foreign length) familyp(foreign) reps(100) seed(20) permute(foreign) permuteprogram(_wyoung_shuffle) replace
+cf _all using "compare/permute1.dta"
 
 * Not specifying permute() produces error
 sysuse auto, clear
