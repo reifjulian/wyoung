@@ -12,6 +12,7 @@ help {hi:wyoung}
 
 {p 8 14 2}{cmd:wyoung} {help varlist:varlist}, {cmd:cmd(}{it:model}{cmd:)} {cmd:familyp(}{help varlist:varlist}{cmd:)}
 [{cmd:subgroup(}{help varname:varname}{cmd:)} {cmd:controls(}"{help varlist:varlist1}" ["{help varlist:varlist2}" ...]{cmd:)}
+{cmd:controlsinteract(}"{help varlist:varlist1}" ["{help varlist:varlist2}" ...]{cmd:)}
 {cmdab:r:eps(}{it:#}{cmd:)} {cmd:seed(}{it:#}{cmd:)} 
 {cmd:permute(}{help varlist:varlist}{cmd:)} {cmdab:permutep:rogram(}{it:pgmname [, options]}{cmd:)}
 {cmd:strata(}{help varlist:varlist}{cmd:)} {cmd:cluster(}{help varlist:varlist}{cmd:)}
@@ -29,7 +30,7 @@ help {hi:wyoung}
 {title:Options}
 
 {p 4 8 2}
-{cmd:cmd(}{cmd:)}, {cmd:familyp(}{cmd:)}, {cmd:subgroup(}{cmd:)}, {cmd:controls(}{cmd:)}
+{cmd:cmd(}{cmd:)}, {cmd:familyp(}{cmd:)}, {cmd:subgroup(}{cmd:)}, {cmd:controls(}{cmd:)}, {cmd:controlsinteract(}{cmd:)}
 
 {p 8 8 2} Syntax 1: one model with multiple outcomes (see example 1 below)
 
@@ -53,7 +54,7 @@ The control variables are indicated in {it:model} by "CONTROLVARS" (upper case).
 For the first outcome variable, {cmd:wyoung} will substitute {it:varlist1} into "CONTROLVARS", for the second outcome it will
 substitute {it:varlist2}, and so on. See example 7 below.
 
-{p 12 12 12}
+{p 12 12 2}
 {cmd:controlsinteract(}"{help varlist:varlist1}" ["{help varlist:varlist2}" ...]{cmd:)} is an alternative to {cmd:controls()} that 
 estimates the model separately for all pairwise combinations of outcome variables and specified controls.
 Each set of controls will be substituted into "CONTROLVARS" as specified in {it:model}.
@@ -105,7 +106,7 @@ As an example, suppose you have a program that accepts a custom string option, s
 Specify your command and your custom option with the code {cmd:permuteprogram(myprogram, option1("myoption"))}.
 In your program, parse the inputs using the {help syntax:syntax} command:
 
-{p 12 12 2} {cmd:. syntax varlist [, strata(varname) cluster(varname) option1(string)]}
+{p 12 12 2} {cmd:. syntax varlist [, strata(varlist) cluster(varlist) option1(string)]}
 
 {p 4 8 2}
 {cmd:force} allows the user to include a model with clustered standard errors without also specifying the {cmd:cluster()} bootstrap option,
@@ -155,7 +156,7 @@ This condition is satisfied in many settings, including significance testing for
 The single-step resampling method, available via the {cmd:singlestep} option, follows Algorithm 2.5 of Westfall and Young (1993). 
 Detailed documentation, including simulation results, can be found online at {browse "https://reifjulian.github.io/wyoung/documentation/wyoung.pdf":https://reifjulian.github.io/wyoung/documentation/wyoung.pdf}.
 
-{p 4 4 2}The Bonferroni-Holm and Sidak-Holm step-down {it:p}-values are calculated as follows. Sort the {it:J} unadjusted {it:p}-values so that {it:p(1)<p(2)<...<p(J)}. 
+{p 4 4 2}The Bonferroni-Holm and Sidak-Holm step-down {it:p}-values are calculated as follows. Sort the {it:J} unadjusted {it:p}-values so that {it:p(1)<=p(2)<=...<=p(J)}. 
 The Bonferroni-Holm adjusted {it:p}-values are calculated as {p(1)*J, max[p(1)*J,p(2)*(J-1)],..., max[p(1)*J,p(2)*(J-1),...,p(J)]}. 
 The Sidak-Holm adjusted {it:p}-values are calculated as {1-(1-p(1))^J, max[1-(1-p(1))^J,1-(1-p(2))^(J-1)],..., max[1-(1-p(1))^J,...,p(J)]}.
 If the calculation yields a value larger than 1, then the adjusted {it:p}-value is set equal to 1.
@@ -304,6 +305,7 @@ Available from: {browse "https://julianreif.com/research/reif.qje.2019.wellness.
 
 {p 4 4 2}
 {help test:test}, 
-{help anova:anova}
+{help testnl:testnl}, 
+{help pwcompare:pwcompare}
 
 
