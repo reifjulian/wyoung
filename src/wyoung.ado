@@ -157,13 +157,9 @@ program define wyoung, rclass
 		}
 		
 		* Ensure subgroups are all integers
-		local subgroup_err_msg = 0
-		cap confirm float var `subgroup'
-		if _rc==0 local subgroup_err_msg = 1
-		cap confirm double var `subgroup'
-		if _rc==0 local subgroup_err_msg = 1
-		if `subgroup_err_msg'==1 {
-			di as error "float or double variables not allowed in option subgroup()"
+		cap assert `subgroup'==int(`subgroup') if !mi(`subgroup')
+		if _rc {
+			di as error "noninteger values not allowed in option subgroup()"
 			exit 109
 		}
 
@@ -193,12 +189,17 @@ program define wyoung, rclass
 		exit 198
 	}
 	
-	* Controlsinteract option (multiplies number of hypotheses being tested)
+	* Controls options
+	*   controlsinteract(): multiplies number of hypotheses being tested
+	*   controls(): simple 1:1 substitution, no increase in number of hypotheses
 	local num_sets_controls = 1
-	qui if `"`controlsinteract'"'!="" {
+	qui if `"`controlsinteract'`controls'"'!="" {
+		
+		if `"`controlsinteract'"'!="" local controls_optname "controlsinteract"
+		else                          local controls_optname "controls"
 		
 		if mi("`outcome_vars'") {
-			di as error "controlsinteract() option not allowed when employing Syntax 2 of wyoung"
+			di as error "`controls_optname'() option not allowed when employing Syntax 2 of wyoung"
 			exit 198
 		}
 		
@@ -207,59 +208,43 @@ program define wyoung, rclass
 			exit 198
 		}		
 		
-		* Split out the different control sets
-		tokenize `"`controlsinteract'"'
+		* Split out the different control sets. A set can be empty (""), and can include factor variables and time-series operators
+		local controls_rest `"`controlsinteract'`controls'"'
+		mata: st_local("controls_rest",strtrim(st_local("controls_rest")))
+		
+		* Remove the outer compound double quotes, if present
+		mata: if( substr(st_local("controls_rest"),1,2)==char(96)+char(34) & substr(st_local("controls_rest"),-2,2)==char(34)+char(39) ) st_local(  "controls_rest", strtrim(substr(st_local("controls_rest"), 3, strlen(st_local("controls_rest"))-4))  );;
 
 		local k = 0
-		while `"`1'"' != "" {
+		while `"`controls_rest'"' != "" {
 			local k = `k'+1
+			
+			gettoken controls_set controls_rest : controls_rest
 
 			* Perform a full trim to remove leading and trailing spaces
-			mata: st_local("1",strtrim(st_local("1")))
+			mata: st_local("controls_set",strtrim(st_local("controls_set")))
+			mata: st_local("controls_rest",strtrim(st_local("controls_rest")))
 			
-			confirm variable `1'
+			if `"`controls_set'"'!="" {
+				cap fvunab controls_tmp : `controls_set'
+				if _rc {
+					noi di as error "invalid varlist specified in option {cmd:`controls_optname'()}:"
+					fvunab controls_tmp : `controls_set'
+				}
+			}
 
-			local controlvars_`k' `"`1'"'
-			macro shift
+			local controlvars_`k' `"`controls_set'"'
 		}
 		
-		local num_sets_controls = `k'		
+		if "`controls_optname'"=="controlsinteract" local num_sets_controls = `k'
+		else {
+			local tmp : word count `outcome_vars'
+			if `k'!=`tmp' {
+				di as error "Number of varlists in controls() option does not equal the number of outcomes"
+				exit 198
+			}
+		}
 	}
-
-	* Controls option (simple 1:1 substitution, no increase in number of hypotheses)	
-	qui if `"`controls'"'!="" {
-		
-		if mi("`outcome_vars'") {
-			di as error "controls() option not allowed when employing Syntax 2 of wyoung"
-			exit 198
-		}
-		
-		if !strpos("`cmd'"," CONTROLVARS") {
-			di as error "did not specify {it:CONTROLVARS} in option {cmd:cmd()}"
-			exit 198
-		}		
-		
-		* Split out the different control sets
-		tokenize `"`controls'"'
-
-		local k = 0
-		while `"`1'"' != "" {
-			local k = `k'+1
-
-			* Perform a full trim to remove leading and trailing spaces
-			mata: st_local("1",strtrim(st_local("1")))
-			
-			confirm variable `1'
-
-			local controlvars_`k' `"`1'"'
-			macro shift
-		}
-		local tmp : word count `outcome_vars'
-		if `k'!=`tmp' {
-			di as error "Number of varlists in controls() option does not equal the number of outcomes"
-			exit 198
-		}
-	}		
 	
 	******
 	* Syntax 1: user specifies varlist that will replace "OUTCOMEVAR"
@@ -344,16 +329,32 @@ program define wyoung, rclass
 						local cmdline_`k': subinstr local cmdline_`k' "WEIGHTVAR"  "`weightvar_`i''"
 						local cmdline_`k': subinstr local cmdline_`k' "CONTROLVARS"  "`controls_`k''"
 						
-						* Subgroup option: insert an if clause in front of the comma (if present)
+						* Subgroup option: insert an if clause in front of the comma that begins the options (if present)
 						if "`subgroup'"!="" {
 							local tmp `"`cmdline_`k''"'
-							local index_comma = strpos(`"`tmp'"', ",")
+							
+							* Find the first comma that is not inside parentheses or double quotes, e.g., skip the comma in "L(0,1).x". (ASCII codes: 34=double quote, 40=left paren, 41=right paren, 44=comma)
+							local index_comma = 0
+							local paren_depth = 0
+							local in_quotes = 0
+							local c = 0
+							while `c'<strlen(`"`tmp'"') & `index_comma'==0 {
+								local c = `c'+1
+								mata: st_local("char_code", strofreal(ascii(substr(st_local("tmp"),`c',1))))
+								if `char_code'==34               local in_quotes = !`in_quotes'
+								else if `in_quotes'              continue
+								else if `char_code'==40          local paren_depth = `paren_depth'+1
+								else if `char_code'==41          local paren_depth = `paren_depth'-1
+								else if `char_code'==44 & `paren_depth'<=0 local index_comma = `c'
+							}
+							
 							if `index_comma'==0 {
 								local cmd_part1 `"`tmp'"'
+								local cmd_part2 ""
 							}
 							else {
-								mata: st_local("cmd_part1", substr(st_local("tmp"), 1, strpos(st_local("tmp"), ",")-1))
-								mata: st_local("cmd_part2", substr(st_local("tmp"), strpos(st_local("tmp"), ","), .))
+								mata: st_local("cmd_part1", substr(st_local("tmp"), 1, `index_comma'-1))
+								mata: st_local("cmd_part2", substr(st_local("tmp"), `index_comma', .))
 							}
 
 							local cmdline_`k' `"`cmd_part1' if `subgroup'==`subgroup_touse'`cmd_part2'"'

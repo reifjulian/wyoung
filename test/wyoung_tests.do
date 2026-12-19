@@ -262,6 +262,32 @@ sysuse auto, clear
 rcof noi wyoung mpg headroom, cmd("regress OUTCOMEVAR displacement CONTROLVARS") familyp(displacement) controls("length weight" gear_ratio) controlsinteract("length weight" "gear_ratio") reps(50) seed(20) replace
 assert _rc==198
 
+* Factor variables are allowed in controls() and controlsinteract()
+sysuse auto, clear
+wyoung mpg headroom, cmd(regress OUTCOMEVAR displacement CONTROLVARS) familyp(displacement) controls("i.foreign c.weight#c.length" "weight") reps(10) seed(20) replace
+assert model[1]=="regress mpg displacement i.foreign c.weight#c.length" & model[2]=="regress headroom displacement weight"
+
+sysuse auto, clear
+wyoung mpg headroom, cmd(regress OUTCOMEVAR displacement CONTROLVARS) familyp(displacement) controlsinteract("i.foreign" "weight") reps(10) seed(20) replace
+assert _N==4
+assert controlspec[1]=="i.foreign" & controlspec[3]=="weight"
+
+* An empty set of controls is allowed
+sysuse auto, clear
+wyoung mpg headroom, cmd(regress OUTCOMEVAR displacement) familyp(displacement) reps(10) seed(20)
+matrix A = r(table)
+wyoung mpg headroom, cmd(regress OUTCOMEVAR displacement CONTROLVARS) familyp(displacement) controls("" "") reps(10) seed(20)
+assert mreldif(A,r(table))==0
+
+sysuse auto, clear
+wyoung mpg headroom, cmd(regress OUTCOMEVAR displacement CONTROLVARS) familyp(displacement) controlsinteract("" "weight") reps(10) seed(20) replace
+assert _N==4
+assert controlspec[1]=="" & controlspec[2]=="" & controlspec[3]=="weight" & controlspec[4]=="weight"
+
+sysuse auto, clear
+wyoung mpg headroom, cmd(regress OUTCOMEVAR displacement CONTROLVARS) familyp(displacement) controls("" "weight") reps(10) seed(20) replace
+assert _N==2
+
 * Undocumented weights() option 
 use "compare/wellness.dta", clear
 wyoung spend_0715_0716 spendOff_0715_0716 spendHosp_0715_0716 spendRx_0715_0716 nonzero_spend_0715_0716, familyp(hra_c_yr1) reps(100) seed(11) cmd("_regress OUTCOMEVAR hra_c_yr1 [aw=WEIGHTVAR], robust") weights(covg_0715_0716 covg_0715_0716 covg_0715_0716 covg_0715_0716 constant) replace
@@ -411,6 +437,32 @@ cf _all using "compare/subgroup1.dta"
 sysuse auto, clear
 rcof noi wyoung mpg headroom turn, cmd("regress OUTCOMEVAR displacement length") familyp(displacement) subgroup(gear_ratio) reps(100) seed(20) replace
 assert _rc==109
+
+* A float or double subgroup variable is allowed if its values are integers
+sysuse auto, clear
+gen sub_float = foreign
+gen double sub_double = foreign
+wyoung mpg headroom turn, cmd("regress OUTCOMEVAR displacement length") familyp(displacement) subgroup(foreign) reps(10) seed(20)
+matrix A = r(table)
+wyoung mpg headroom turn, cmd("regress OUTCOMEVAR displacement length") familyp(displacement) subgroup(sub_float) reps(10) seed(20)
+assert mreldif(A,r(table))==0
+wyoung mpg headroom turn, cmd("regress OUTCOMEVAR displacement length") familyp(displacement) subgroup(sub_double) reps(10) seed(20)
+assert mreldif(A,r(table))==0
+
+* The if clause for the subgroup is inserted in front of the options, not in front of a comma inside parentheses
+sysuse auto, clear
+gen t = _n
+tsset t
+wyoung mpg headroom, cmd(regress OUTCOMEVAR displacement L(0,1).length) familyp(displacement) subgroup(foreign) noresampling replace
+assert model[1]=="regress mpg displacement L(0,1).length if foreign==0"
+sysuse auto, clear
+gen t = _n
+tsset t
+wyoung mpg headroom, cmd(regress OUTCOMEVAR displacement L(0,1).length, vce(hc2) level(90)) familyp(displacement) subgroup(foreign) noresampling replace
+assert model[4]=="regress headroom displacement L(0,1).length if foreign==1, vce(hc2) level(90)"
+
+* if expressions are not allowed with subgroup()
+sysuse auto, clear
 rcof noi wyoung mpg headroom turn, cmd("regress OUTCOMEVAR displacement length if price<100") familyp(displacement) subgroup(foreign) reps(100) seed(20) replace
 assert _rc==198
 rcof noi wyoung, cmd(`" `""regress mpg displacement length, cluster(foreign)""' `""regress headroom displacement length, cluster(foreign)""' `""regress turn displacement length, cluster(foreign)""' "') cluster(foreign) familyp(displacement) subgroup(foreign) reps(10) seed(20) replace
