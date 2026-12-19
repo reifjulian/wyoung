@@ -78,6 +78,31 @@ foreach v in p pwyoung pbonf psidak {
 	assert abs(`v'-`v'_test)<0.000001
 }
 
+* Syntax 2: familyp() expressions that contain spaces. All of these forms are equivalent
+sysuse auto, clear
+wyoung, cmd("regress mpg displacement length" "regress headroom displacement length") familyp("_b[displacement]+_b[length]" "length") familypexp reps(10) seed(20)
+matrix A = r(table)
+wyoung, cmd("regress mpg displacement length" "regress headroom displacement length") familyp("_b[displacement] + _b[length]" "length") familypexp reps(10) seed(20)
+assert mreldif(A,r(table))==0
+wyoung, cmd("regress mpg displacement length" "regress headroom displacement length") familyp(`" "_b[displacement] + _b[length]" "length" "') familypexp reps(10) seed(20)
+assert mreldif(A,r(table))==0
+wyoung, cmd("regress mpg displacement length" "regress headroom displacement length") familyp(`" "_b[displacement] + _b[length]" "length" "') familypexp reps(10) seed(20) replace
+assert familyp[1]=="_b[displacement] + _b[length]" & familyp[2]=="length"
+
+* A single expression applies to all models
+sysuse auto, clear
+wyoung, cmd("regress mpg displacement length" "regress headroom displacement length") familyp("_b[displacement] + _b[length]") familypexp reps(10) seed(20) replace
+assert familyp[1]=="_b[displacement] + _b[length]" & familyp[2]=="_b[displacement] + _b[length]"
+
+* Variable names, with and without quotes
+sysuse auto, clear
+wyoung, cmd("regress mpg displacement length" "regress headroom displacement length") familyp(displacement length) reps(10) seed(20)
+matrix A = r(table)
+wyoung, cmd("regress mpg displacement length" "regress headroom displacement length") familyp("displacement" "length") reps(10) seed(20)
+assert mreldif(A,r(table))==0
+wyoung, cmd("regress mpg displacement length" "regress headroom displacement length") familyp(`" "displacement" "length" "') reps(10) seed(20)
+assert mreldif(A,r(table))==0
+
 * Failing to specify bootwstrap cluster should generate an error when clustering, unless force option is specified
 sysuse auto, clear
 rcof noi wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length, cluster(rep78)) familyp(displacement) reps(10) seed(20)

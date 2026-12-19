@@ -37,6 +37,12 @@ program define wyoung, rclass
 	
 		* If user did NOT use compound double quotes in cmd(), pass through the string asis. This ensures the -tokenize- command below works properly.
 		mata: if( substr(st_local("cmd"),1,1)!=char(96) ) stata("syntax, cmd(string asis) *");;
+
+		* Same for the familyp() option, so that a quoted expression that contains spaces is not split into multiple pieces
+		* Pass through the string asis, and then remove the outer compound double quotes, if present
+		syntax, familyp(string asis) *
+		mata: st_local("familyp",strtrim(st_local("familyp")))
+		mata: if( substr(st_local("familyp"),1,2)==char(96)+char(34) & substr(st_local("familyp"),-2,2)==char(34)+char(39) ) st_local(  "familyp", substr(st_local("familyp"), 3, strlen(st_local("familyp"))-4)  );;
 	}
 		
 	local user_cmd "wyoung `0'"
