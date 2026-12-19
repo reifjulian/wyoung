@@ -443,7 +443,7 @@ program define wyoung, rclass
 		
 		noi di in yellow _skip(4) `"`cmdline_`k''"'
 	
-		tempname p_`k'
+		tempname p_`k' pstar_`k'
 
 		* Run regression k
 		`cmdline_`k''
@@ -488,19 +488,8 @@ program define wyoung, rclass
 		}		
 		
 		if `p_`k''==. {
-
-			local tstat = abs(`beta_`k'' / `stderr_`k'')
-			
-			* Calculate p-val using degrees of freedom from e(df_r), if it exists. Else assume normality
-			cap local df = `e(df_r)'
-			cap confirm number `df'
-			if !_rc scalar `p_`k'' = tprob(`df', abs(`tstat'))
-			else    scalar `p_`k'' = 2*(1-normprob(abs(`tstat')))
-
-			if `p_`k''==. {
-				noi di as error "p-value not available and could not be calculated when running the command " as result `"`cmdline_`k''"'
-				exit 504
-			}
+			noi di as error "p-value not available when running the command " as result `"`cmdline_`k''"'
+			exit 504
 		}
 	}
 
@@ -541,8 +530,8 @@ program define wyoung, rclass
 		
 		* Results from each sample are posted to a file
 		tempname bs_post
-		if !mi("`detail'") postfile `bs_post' float(i k pstar p N) using "`bs'"
-		else               postfile `bs_post' float(i k pstar p)   using "`bs'"
+		if !mi("`detail'") postfile `bs_post' float(i k) double(pstar p) long(N) using "`bs'"
+		else               postfile `bs_post' float(i k) double(pstar p)          using "`bs'"
 		
 		qui forval i = 1/`N' {
 
@@ -594,7 +583,7 @@ program define wyoung, rclass
 					noi di as error _n "The following error occurred when running the command " as result `"test `familyp_`k'' == `complete_null'"' as error " on a bootstrap/permutation sample:"
 					test `familyp_`k'' == `complete_null'
 				}
-				local pstar_`k' = r(p)
+				scalar `pstar_`k'' = r(p)
 			}
 			
 			* Store results from each model k
@@ -702,8 +691,9 @@ program define wyoung, rclass
 	qui gen double pbonf = min(p*`j',1) if _n==1
 	qui replace    pbonf = min(max(p*`j',pbonf[_n-1]),1) if _n>1
 
-	qui gen double psidak = min((1-(1-p)^(`j')),1) if _n==1
-	qui replace    psidak = min(max((1-(1-p)^(`j')),psidak[_n-1]),1) if _n>1
+	* Note: 1-(1-p)^j is calculated as -expm1(j*ln1m(p)), which is accurate for very small values of p
+	qui gen double psidak = min(-expm1(`j'*ln1m(p)),1) if _n==1
+	qui replace    psidak = min(max(-expm1(`j'*ln1m(p)),psidak[_n-1]),1) if _n>1
 	
 	if !mi("`detail'") local Ns "N Navg Nmin Nmax"
 	if !mi("`subgroup'") local subgroup subgroup
@@ -728,7 +718,7 @@ program define wyoung, rclass
 	* Single-step values
 	if !mi("`singlestep'")  {
 		gen double pbonf1 = min(`K'*p,1)
-		gen double psidak1 = 1-((1-p)^`K')
+		gen double psidak1 = -expm1(`K'*ln1m(p))
 		label var pbonf1 "Bonferroni p-value (single-step)"
 		label var psidak1 "Sidak p-value (single-step)"
 	}

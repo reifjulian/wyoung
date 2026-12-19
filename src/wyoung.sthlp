@@ -160,9 +160,8 @@ The Bonferroni-Holm adjusted {it:p}-values are calculated as {p(1)*J, max[p(1)*J
 The Sidak-Holm adjusted {it:p}-values are calculated as {1-(1-p(1))^J, max[1-(1-p(1))^J,1-(1-p(2))^(J-1)],..., max[1-(1-p(1))^J,...,p(J)]}.
 If the calculation yields a value larger than 1, then the adjusted {it:p}-value is set equal to 1.
 
-{p 4 4 2}Following estimation of a model, {cmd:wyoung} obtains unadjusted {it:p}-values from {cmd:r(table)}.
-If {cmd:r(table)} is unavailable, then {cmd:wyoung} calculates a two-tailed p-value using the t-statistic and the residual degrees of freedom (as retrieved from {cmd:e(df_r)}). 
-If the residual degrees of freedom are unavailable, the unadjusted {it:p}-value is calculated by assuming normality.
+{p 4 4 2}Following estimation of a model, {cmd:wyoung} obtains unadjusted {it:p}-values using {help lincom:lincom}.
+If the hypothesis is nonlinear, {cmd:wyoung} uses {help nlcom:nlcom}.
 
 
 {title:Remarks}
