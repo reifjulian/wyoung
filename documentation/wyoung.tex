@@ -3,13 +3,14 @@
 % GIT INSTRUCTIONS
 %%%%%%%%%%%%%%%%%%%%
 
-%   1. In Overleaf: Profile → Account Settings → Git → generate/copy your Git token    %   2. In repo root, add the Overleaf remote:
-%        git remote add overleaf https://git@git.overleaf.com/673278508029fac3e24d1bcd 
-%   3. Authenticate once:                                                              
-  %        git subtree pull --prefix=documentation overleaf master --squash
-  %      When prompted:
-  %        Username: git
-  %        Password: your Overleaf Git token
+%   1. In Overleaf: Profile → Account Settings → Git → generate/copy your Git token
+%   2. In repo root, add the Overleaf remote (the project ID is in the URL of the Overleaf project):
+%        git remote add overleaf https://git@git.overleaf.com/<project-id>
+%   3. Authenticate once:
+%        git subtree pull --prefix=documentation overleaf master --squash
+%      When prompted:
+%        Username: git
+%        Password: your Overleaf Git token
 
 %%%
 % PULL changes from Overleaf → repo
@@ -26,19 +27,13 @@
 \usepackage[utf8]{inputenc}
 
 \usepackage[T1]{fontenc}
-\usepackage{graphicx,graphics}
 \usepackage{standalone}
 \usepackage{amssymb,amsmath,amsthm,amsfonts}
 \usepackage{natbib}
-\usepackage{multibib}
-\usepackage{subcaption}
-\usepackage{multirow}
-\usepackage{longtable}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage[dvipsnames]{xcolor}
 \usepackage[colorlinks=true,citecolor=blue,linkcolor=red,urlcolor=Maroon,breaklinks=true]{hyperref}
-\usepackage{pdflscape}
 \usepackage{url}
 \usepackage{setspace}
 %Setting exact margins: 1 inch on all sides
@@ -60,7 +55,7 @@
     
     \bigskip
     
-    January 2026
+    December 2026
 \end{center}
 
 \noindent \textbf{wyoung} is a Stata command designed to control the family-wise error rate when performing multiple hypothesis tests. This document outlines the algorithm employed by \textbf{wyoung} and presents simulation results that demonstrate its effectiveness across various settings. To install the command and access its help file, type \textbf{ssc install wyoung, replace} at the Stata prompt. The latest development version is available for download on GitHub:
@@ -99,7 +94,7 @@ Multiple hypotheses arise when there are multiple outcomes, subgroups, or indepe
 The bootstrapping procedure involves the following steps:
 
 \begin{enumerate}
-    \item Estimate \{$\widehat{\beta}_1,\widehat{\beta}_2,...,\widehat{\beta}_K$\}. Calculate the conventional, unadjusted $p$-values \{$p_1,p_2,...,p_K$\} for individual tests of the null hypotheses $\widehat{\beta}_k=0$.%
+    \item Estimate \{$\widehat{\beta}_1,\widehat{\beta}_2,...,\widehat{\beta}_K$\}. Calculate the conventional, unadjusted $p$-values \{$p_1,p_2,...,p_K$\} for individual tests of the null hypotheses $\beta_k=0$.%
     %
     \footnote{Alternative hypotheses are also possible, including tests of linear or nonlinear combinations of coefficients (see Section \ref{SS-combination}).}
     %
@@ -108,7 +103,7 @@ The bootstrapping procedure involves the following steps:
     \item Draw with replacement from the dataset to create a bootstrap sample.
     \begin{enumerate}
     
-        \item Compute the bootstrap estimates \{$\widehat{\beta}^\ast_{i1},\widehat{\beta}^\ast_{i2},...,\widehat{\beta}^\ast_{iK}$\}. Calculate the conventional, unadjusted $p$-values \{$p_{i1}^\ast,p^\ast_{i2},...,p^\ast_{iK}$\} for individual tests of the null hypotheses $\widehat{\beta}^\ast_{ik}=\widehat{\beta}_k$. The $k$ index here corresponds to the ranking computed in step 1. It will not generally be the case that $p^\ast_{i1} \leq p^\ast_{i2} \leq...\leq p^\ast_{iK}$.
+        \item Compute the bootstrap estimates \{$\widehat{\beta}^\ast_{i1},\widehat{\beta}^\ast_{i2},...,\widehat{\beta}^\ast_{iK}$\}. Calculate the conventional, unadjusted $p$-values \{$p_{i1}^\ast,p^\ast_{i2},...,p^\ast_{iK}$\} for individual tests of the null hypotheses $\beta_k=\widehat{\beta}_k$. The $k$ index here corresponds to the ranking computed in step 1. It will not generally be the case that $p^\ast_{i1} \leq p^\ast_{i2} \leq...\leq p^\ast_{iK}$.
     
         \item Enforce monotonicity with respect to the original ordering in step 1 by computing the successive minima:
             \begin{align}
@@ -126,7 +121,7 @@ The bootstrapping procedure involves the following steps:
     \footnote{To compute ``single-step'' $p$-values instead of ``step-down'' $p$-values, define the indicator $COUNT_{ik}=1$ if $\min \{p^\ast_{i1},p^\ast_{i2},...,p^\ast_{iK}\} \leq p_k$ and 0 otherwise. Resampling-based single-step methods often control family-wise type III (sign) error rates. Whether their step-down counterparts also control type III error rates is unknown \citep[][p. 51]{Westfall:1993}.}
     %
     
-    \item For each hypothesis $k=1,2,...,K$, calculate the fraction of successive minima that were lower than the original $p$-value: 
+    \item For each hypothesis $k=1,2,...,K$, calculate the fraction of successive minima that were less than or equal to the original $p$-value: 
     \begin{align}
     r_k= \frac{1}{N} \sum_{i=1}^{N} COUNT_{ik} \nonumber
     \end{align}
@@ -145,7 +140,7 @@ This resampling algorithm provides strong control of the FWER under the conditio
 %
 \footnote{The sampling distribution of a pivotal statistic does not depend on the specific distribution that generated the data; the $t$-statistic is a common example. }
 %
-Subset pivotality requires that the joint distribution of any subvector of $p$-values remains unaffected by the truth or falsehood of hypotheses corresponding to $p$-values not included in the subvector. This condition is satisfied in many settings, including significance testing for coefficients in a general multivariate regression model with possibly non-normal or heteroskedastic errors \citep[][pp. 122–123]{Westfall:1993}. If subset pivotality does not hold, the procedure provides only weak control of the FWER. In this case, the adjustment is valid solely for the smallest $p$-value. One notable example of subset pivotality failure arises in tests involving overlapping subgroups. Consider a scenario where hypothesis 1 tests whether an effect exists for the entire group, and hypothesis 2 tests whether the effect exists specifically for women. If hypothesis 2 is true, hypothesis 1 must also be true, creating a dependency between the hypotheses that violates the subset pivotality condition.%
+Subset pivotality requires that the joint distribution of any subvector of $p$-values remains unaffected by the truth or falsehood of hypotheses corresponding to $p$-values not included in the subvector. This condition is satisfied in many settings, including significance testing for coefficients in a general multivariate regression model with possibly non-normal or heteroskedastic errors \citep[][pp. 122–123]{Westfall:1993}. If subset pivotality does not hold, the procedure provides only weak control of the FWER. In this case, the adjustment is valid solely for the smallest $p$-value. One notable example of subset pivotality failure arises in tests involving overlapping subgroups. Consider a scenario where hypothesis 1 tests whether an effect exists for the entire group, and hypothesis 2 tests whether the effect exists specifically for women. If the null hypothesis of no effect is false for women, then it is also false for the entire group, creating a dependency between the hypotheses that violates the subset pivotality condition.%
 %
 \footnote{In principle, it is possible for an effect in one subgroup to perfectly offset the effect in other subgroups, resulting in no overall effect. However, if treatment effects are heterogeneous and drawn from a continuous distribution, the probability of such an exact cancellation is zero.}
 
@@ -162,7 +157,7 @@ However, it includes one key modification in step 2(a), where a sharp null hypot
 \begin{enumerate}[start=2]
     \item Permute (shuffle) the data under the null hypothesis.
     \begin{enumerate}
-    \item Compute the shuffled estimates \{$\widehat{\beta}^\ast_{i1},\widehat{\beta}^\ast_{i2},...,\widehat{\beta}^\ast_{iK}$\}. Calculate the conventional, unadjusted $p$-values \{$p_{i1}^\ast,p^\ast_{i2},...,p^\ast_{iK}$\} for individual tests of the sharp null hypotheses \mbox{$\widehat{\beta}^\ast_{ik}=0$}. The $k$ index here corresponds to the ranking computed in step 1. It will not generally be the case that $p^\ast_{i1} \leq p^\ast_{i2} \leq...\leq p^\ast_{iK}$.
+    \item Compute the shuffled estimates \{$\widehat{\beta}^\ast_{i1},\widehat{\beta}^\ast_{i2},...,\widehat{\beta}^\ast_{iK}$\}. Calculate the conventional, unadjusted $p$-values \{$p_{i1}^\ast,p^\ast_{i2},...,p^\ast_{iK}$\} for individual tests of the sharp null hypotheses \mbox{$\beta_k=0$}. The $k$ index here corresponds to the ranking computed in step 1. It will not generally be the case that $p^\ast_{i1} \leq p^\ast_{i2} \leq...\leq p^\ast_{iK}$.
     \end{enumerate}
 \end{enumerate}
 
@@ -170,7 +165,7 @@ Permutation breaks the link between the shuffled variable and the outcome, produ
 
 As with bootstrapping, this permutation algorithm requires subset pivotality in order to provide strong control of the FWER. \citet{Westfall:1993} note that this condition must hold exactly for permutation analyses ``provided that only one test per [outcome] variable is performed'' (p. 115).
 
-The hypothesis tests performed in step 2(a) (and 1(a)) rely on standard normal-theory approximations rather than permutation. While permutation could theoretically be used to compute these tests, doing so would scale computational complexity with order $N^2$ rather than $N$, making the algorithm impractical for many applications. To assess whether this simplification compromises validity, we recommend comparing unadjusted $p$-values derived from permutation with those based on normal-theory approximations. Significant discrepancies between the two indicate that the adjusted $p$-values may be unreliable.
+The hypothesis tests performed in steps 1 and 2(a) rely on standard normal-theory approximations rather than permutation. While permutation could theoretically be used to compute these tests, doing so would scale computational complexity with order $N^2$ rather than $N$, making the algorithm impractical for many applications. To assess whether this simplification compromises validity, we recommend comparing unadjusted $p$-values derived from permutation with those based on normal-theory approximations. Significant discrepancies between the two indicate that the adjusted $p$-values may be unreliable.
 
 \section{Simulations}
 We conducted simulations to evaluate the effectiveness and statistical power of the resampling algorithm described in Section \ref{SS - Bootstrapping}. Let $\mu$ be a ten-dimensional zero vector $(0,0,...,0)'$. Let $I$ be a $10 \times 10$ identity matrix. Let $\Sigma$ be a $10 \times 10$ covariance matrix where all off-diagonal elements are equal to 0.9. The data-generating process for each simulation scenario is described below:
@@ -190,7 +185,7 @@ We conducted simulations to evaluate the effectiveness and statistical power of 
     
     \item Correlated errors (ten outcomes)
     
-    $X \sim \mathcal{N} (\mu,I)$
+    $X \sim \mathcal{N} (0,1)$
     
     $e \sim \mathcal{N} (\mu,\Sigma)$
     
@@ -205,10 +200,10 @@ We conducted simulations to evaluate the effectiveness and statistical power of 
 \end{enumerate}
 We simulated 2,000 datasets for each of these four data-generating processes. In each of these 2,000 simulations, we estimated a series of 10 regressions:
 \begin{equation}
-Y_{i}=\alpha+ \beta_i X_{i}+\varepsilon _{i} , i=1...10
+Y_{k}=\alpha+ \beta_k X+\varepsilon _{k}, \quad k=1,...,10
 \label{eqn:simulation}\nonumber.
 \end{equation}
-The sample size for each regression was 100. The regressor $X_i\sim \mathcal{N}(0,1)$ in scenarios 1, 2, and 3. In scenario 4, the regressor is just a constant equal to one ($\alpha$ is omitted). There are ten null hypotheses that correspond to these ten regressions: $\beta_i=0, i=1,...,10$. These ten null hypotheses are all true in scenarios 1, 2, and 4; the hypotheses are all false in scenario 3 (correlated errors).
+The sample size for each regression was 100. The regressor $X\sim \mathcal{N}(0,1)$ in scenarios 1, 2, and 3. In scenario 4, the regressor is just a constant equal to one ($\alpha$ is omitted). There are ten null hypotheses that correspond to these ten regressions: $\beta_k=0, k=1,...,10$. These ten null hypotheses are all true in scenarios 1, 2, and 4; the hypotheses are all false in scenario 3 (correlated errors).
 
 Table \ref{tab:wyoung1} compares the effectiveness of the Westfall-Young resampling algorithm to other well-known multiple inference adjustment methods.%
 %
@@ -245,7 +240,7 @@ To illustrate the importance of resampling over clusters, we conducted an additi
 
 We again simulated 2,000 datasets. In each simulation, we estimated the following ten regressions:
 \begin{equation}
-Y_{it}=\alpha+ \beta_i D_{it}+\varepsilon _{it} , i=1...10
+Y_{kit}=\alpha+ \beta_k D_{it}+\varepsilon _{kit}, \quad k=1,...,10
 \label{eqn:simulation2}\nonumber,
 \end{equation}
 where the dummy variable $D_{it}=1\{t>START_i\}$ and $START_i$ is a Poisson random variable with mean equal to five. These regressions were estimated under two different assumptions about the standard errors (homoskedastic or clustered) and with and without a bootstrap cluster. The results are presented in Table \ref{tab:wyoung2}.
@@ -279,10 +274,10 @@ To assess the effectiveness of the adjustment in this setting, we conducted addi
 
 We simulated 2,000 datasets using this data-generating process. In each simulation, we estimated a series of 10 regressions:
 \begin{equation}
-Y_{i}=\alpha+ \beta_{i1} D_{1}+ \beta_{i2} D_{2}+\varepsilon _{i} , i=1...10
+Y_{k}=\alpha+ \beta_{k1} D_{1}+ \beta_{k2} D_{2}+\varepsilon _{k}, \quad k=1,...,10
 \label{eqn:simulation3}\nonumber.
 \end{equation}
-The sample size for each regression was 100. Across the 10 regressions, we tested 20 null hypotheses: $\beta_1=0$ and $\beta_2=0$. All null hypotheses are true by construction. 
+The sample size for each regression was 100. Across the 10 regressions, we tested 20 null hypotheses: $\beta_{k1}=0$ and $\beta_{k2}=0$. All null hypotheses are true by construction. 
 
 Column (1) of Table \ref{tab:wyoung3} shows that without any adjustment, the rejection rate exceeds 60 percent. However, applying a multiple-testing adjustment reduces the rejection rate to approximately 4 percent, successfully controlling the FWER below the target threshold of 5 percent.
 
@@ -294,9 +289,9 @@ Column (1) of Table \ref{tab:wyoung3} shows that without any adjustment, the rej
     \setcounter{enumi}{6}
     \item Multiple restrictions (ten outcomes)
     
-    $X_1 \sim \mathcal{N} (\mu,I)$
+    $X_1 \sim \mathcal{N} (0,1)$
     
-    $X_2 \sim \mathcal{N} (\mu,I)$
+    $X_2 \sim \mathcal{N} (0,1)$
     
     $e \sim \mathcal{N} (\mu,I)$
     
@@ -305,10 +300,10 @@ Column (1) of Table \ref{tab:wyoung3} shows that without any adjustment, the rej
 
 We simulated 2,000 datasets using this data-generating process. In each simulation, we estimated a series of 10 regressions:
 \begin{equation}
-Y_{i}=\alpha+ \beta_{i1} X_{i1}+ \beta_{i2} X_{i2}+\varepsilon _{i} , i=1...10
+Y_{k}=\alpha+ \beta_{k1} X_{1}+ \beta_{k2} X_{2}+\varepsilon _{k}, \quad k=1,...,10
 \nonumber.
 \end{equation}
-The sample size for each regression was 100. We separately tested the following two sets of 10 null hypotheses: (1) the linear restriction $ \beta_{i1} - 4\beta_{i2} = 0$; and (2) the nonlinear restriction $ \beta_{i1} \beta_{i2} - 1 = 0$. Both these null hypotheses are true by construction. 
+The sample size for each regression was 100. We separately tested the following two sets of 10 null hypotheses: (1) the linear restriction $ \beta_{k1} - 4\beta_{k2} = 0$; and (2) the nonlinear restriction $ \beta_{k1} \beta_{k2} - 1 = 0$. Both these null hypotheses are true by construction. 
 
 The results, reported in Columns (2) and (3) of Table \ref{tab:wyoung3}, show that rejection rates exceed 40 percent when no adjustment is applied. By contrast, the rejection rates for adjusted $p$-values are approximately 5 percent for the linear restriction and 6 percent for the nonlinear restriction, demonstrating that \textbf{wyoung} effectively controls the FWER in both scenarios.
 
