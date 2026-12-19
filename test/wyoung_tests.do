@@ -1029,4 +1029,61 @@ matrix A = r(table)
 assert "`: rowfullnames A'"=="mpg:r1 headroom:r2"
 
 
+/* EXAMPLE SHUFFLES (QC code for the _wyoung_shuffle program defined in wyoung.ado)
+
+* Simple shuffle
+set seed 21
+qui forval x = 1/100 {
+	noi di "`x'"
+	set seed `x'
+sysuse auto, clear
+label drop origin
+gen cluster = floor(mpg/5)
+gen strata = floor(mod(_n,7))
+drop price-gear_ratio
+gen foreign0 = foreign
+
+_wyoung_shuffle foreign
+egen sum1 = sum(foreign0)
+egen sum2 = sum(foreign)
+assert sum1==sum2
+drop sum* foreign
+gen foreign = foreign0
+
+
+* Stratified shuffle
+_wyoung_shuffle foreign, strata(strata)
+sort strata
+by strata: egen sum1 = sum(foreign0)
+by strata: egen sum2 = sum(foreign)
+assert sum1==sum2
+drop sum* strata foreign foreign0
+
+* Cluster shuffle
+bysort cluster: gen byte t = round(uniform()) if _n==1
+by cluster: egen foreigncl = mean(t)
+gen foreigncl0 = foreigncl
+drop t
+preserve
+
+_wyoung_shuffle foreigncl, cluster(cluster)
+bysort cluster: keep if _n==1
+egen sum1 = sum(foreigncl0)
+egen sum2 = sum(foreigncl)
+assert sum1==sum2
+drop sum*
+restore
+
+* Stratified clustered shuffle
+bysort cluster: gen byte t = round(uniform()) if _n==1
+by cluster: egen stratacl = mean(t)
+drop t
+_wyoung_shuffle foreigncl, cluster(cluster) strata(stratacl)
+bysort cluster: keep if _n==1
+bysort stratacl: egen sum1 = sum(foreigncl0)
+bysort stratacl: egen sum2 = sum(foreigncl)
+assert sum1==sum2
+	}
+*/
+
 ** EOF

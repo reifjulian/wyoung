@@ -84,7 +84,7 @@ program define wyoung, rclass
 				di as error "only one variable may be specified in {bf:cluster()} when bootstrapping"
 				exit 103
 			}
-			tempname id_cluster
+			tempvar id_cluster
 			local idcluster_option "idcluster(`id_cluster')"
 		}
 		
@@ -183,7 +183,7 @@ program define wyoung, rclass
 		exit 198		
 	}	
 	
-	* Cannot specify both CONTROLS and CONTROLVARS
+	* Cannot specify both controls() and controlsinteract()
 	if (`"`controlsinteract'"'!="" & `"`controls'"'!="") {
 		di as error "cannot specify both {cmd:controls()} and {cmd:controlsinteract()}"
 		exit 198
@@ -443,7 +443,7 @@ program define wyoung, rclass
 		
 		noi di in yellow _skip(4) `"`cmdline_`k''"'
 	
-		tempname p_`k' ystar_`k'
+		tempname p_`k'
 
 		* Run regression k
 		`cmdline_`k''
@@ -685,7 +685,7 @@ program define wyoung, rclass
 	qui cap replace pwyoung1 = max(pwyoung1[_n-1] ,pwyoung1)  if _n>1
 
 	* Calculate Holm-Bonferroni and Holm-Sidak step-down corrections
-	tempname j
+	tempvar j
 	qui gen `j' = _N-_n+1
 	
 	qui gen double pbonf = min(p*`j',1) if _n==1
@@ -807,64 +807,6 @@ program define _wyoung_shuffle
 		drop `new`j''
 	}
 end
-
-/* EXAMPLE SHUFFLES (QC code)
-
-* Simple shuffle
-set seed 21
-qui forval x = 1/100 {
-	noi di "`x'"
-	set seed `x'
-sysuse auto, clear
-label drop origin
-gen cluster = floor(mpg/5)
-gen strata = floor(mod(_n,7))
-drop price-gear_ratio
-gen foreign0 = foreign
-
-_wyoung_shuffle foreign
-egen sum1 = sum(foreign0)
-egen sum2 = sum(foreign)
-assert sum1==sum2
-drop sum* foreign
-gen foreign = foreign0
-
-
-* Stratified shuffle
-_wyoung_shuffle foreign, strata(strata)
-sort strata
-by strata: egen sum1 = sum(foreign0)
-by strata: egen sum2 = sum(foreign)
-assert sum1==sum2
-drop sum* strata foreign foreign0
-
-* Cluster shuffle
-bysort cluster: gen byte t = round(uniform()) if _n==1
-by cluster: egen foreigncl = mean(t)
-gen foreigncl0 = foreigncl
-drop t
-preserve
-
-_wyoung_shuffle foreigncl, cluster(cluster)
-bysort cluster: keep if _n==1
-egen sum1 = sum(foreigncl0)
-egen sum2 = sum(foreigncl)
-assert sum1==sum2
-drop sum*
-restore
-
-* Stratified clustered shuffle
-bysort cluster: gen byte t = round(uniform()) if _n==1
-by cluster: egen stratacl = mean(t)
-drop t
-_wyoung_shuffle foreigncl, cluster(cluster) strata(stratacl)
-bysort cluster: keep if _n==1
-bysort stratacl: egen sum1 = sum(foreigncl0)
-bysort stratacl: egen sum2 = sum(foreigncl)
-assert sum1==sum2
-	}
-*/
-
 
 program _wyoung_fvexpandnobase
     
