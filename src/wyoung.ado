@@ -528,6 +528,17 @@ program define wyoung, rclass
 		***
 		* Step 2(a). Loop over each sample i and calculate pstar's
 		***
+		
+		* Order the hypotheses so that those sharing the same command are adjacent. This allows each distinct model to be estimated only once per sample
+		local k_order ""
+		forval k = 1/`K' {
+			if strpos(" `k_order' "," `k' ") continue
+			local k_order `k_order' `k'
+			forval j = `=`k'+1'/`K' {
+				if `"`cmdline_`j''"'==`"`cmdline_`k''"' & !strpos(" `k_order' "," `j' ") local k_order `k_order' `j'
+			}
+		}
+		
 		qui forval i = 1/`N' {
 
 			* Do a permutation, OR draw a random sample with replacement
@@ -548,12 +559,17 @@ program define wyoung, rclass
             }
 
 			* Calculate pstar for each model, using test or testnl
-			qui forval k = 1/`K' {
+			local cmdline_prev ""
+			qui foreach k of local k_order {
 
-				cap `cmdline_`k''
-				if _rc {
-					noi di as error _n "The following error occurred when running the command " as result `"`cmdline_`k''"' as error " on a bootstrap/permutation sample:"
-					error _rc
+				* Estimate the model, unless it is the same model that was just estimated
+				if `"`cmdline_`k''"'!=`"`cmdline_prev'"' {
+					cap `cmdline_`k''
+					if _rc {
+						noi di as error _n "The following error occurred when running the command " as result `"`cmdline_`k''"' as error " on a bootstrap/permutation sample:"
+						error _rc
+					}
+					local cmdline_prev `"`cmdline_`k''"'
 				}
 				local Ni_`k' = e(N)
 
