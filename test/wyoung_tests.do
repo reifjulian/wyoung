@@ -272,6 +272,15 @@ sysuse auto, clear
 rcof noi wyoung trunk foreign rep78, cmd("ivreg2 OUTCOMEVAR (length=price)") familyp(price) reps(100) seed(20) replace
 assert _rc == 111
 
+* Failing to specify bootstrap cluster should generate an error when clustering, unless force option is specified. (ivreg2 stores e(vce)="robust cluster", not "cluster")
+sysuse auto, clear
+rcof noi wyoung trunk foreign, cmd("ivreg2 OUTCOMEVAR (length=price), cluster(rep78)") familyp(length) reps(5) seed(20)
+assert _rc == 198
+rcof noi wyoung trunk foreign, cmd("ivreg2 OUTCOMEVAR (length=price), cluster(rep78 turn)") familyp(length) reps(5) seed(20)
+assert _rc == 198
+wyoung trunk foreign, cmd("ivreg2 OUTCOMEVAR (length=price), cluster(rep78)") familyp(length) reps(5) seed(20) force
+wyoung trunk foreign, cmd("ivreg2 OUTCOMEVAR (length=price), robust") familyp(length) reps(5) seed(20)
+
 *******************************
 * Support for factor variables
 *******************************

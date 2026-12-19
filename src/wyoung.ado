@@ -427,7 +427,7 @@ program define wyoung, rclass
 		`cmdline_`k''
 		
 		local N_`k' = e(N)
-		if "`e(vce)'"=="cluster" local vce_cluster 1
+		if "`e(vce)'"=="cluster" | !mi("`e(clustvar)'") local vce_cluster 1
 		if !mi("`e(depvar)'") local outcomevar_`k' "`e(depvar)'"
 		
 		* Calculate _b, _se, and the associated unadjusted p-val using lincom (or nlcom if _rc==131, which indicates nonlinearity)
