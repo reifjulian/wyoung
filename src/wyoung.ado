@@ -276,8 +276,9 @@ program define wyoung, rclass
 			local num_familypvars : word count `familyp'
 		}
 
-		* Ensure that "OUTCOMEVAR" is present in the command
-		if !strpos("`cmd'"," OUTCOMEVAR ") {
+		* Ensure that "OUTCOMEVAR" is present in the command. It must be a whole word, i.e., not adjacent to a letter, number, or underscore
+		local outcomevar_regex "^(.*[^A-Za-z0-9_])?OUTCOMEVAR([^A-Za-z0-9_].*)?$"
+		if !regexm(`"`cmd'"',"`outcomevar_regex'") {
 			di as error "did not specify {it:OUTCOMEVAR} in option {cmd:cmd()}"
 			exit 198
 		}
@@ -334,7 +335,12 @@ program define wyoung, rclass
 						local controls_`k' "`controls_touse'"
 						
 						* Baseline regression (note: WEIGHTVAR substitution here is an undocumented feature; WEIGHTVAR is numbered from i=1...num_outcomes)
-						local cmdline_`k': subinstr local cmd         "OUTCOMEVAR" "`outcomevar_`k''", word
+						local cmdline_`k' `"`cmd'"'
+						local j = 0
+						while regexm(`"`cmdline_`k''"',"`outcomevar_regex'") & `j'<100 {
+							local cmdline_`k' = regexs(1) + "`outcomevar_`k''" + regexs(2)
+							local j = `j'+1
+						}
 						local cmdline_`k': subinstr local cmdline_`k' "WEIGHTVAR"  "`weightvar_`i''"
 						local cmdline_`k': subinstr local cmdline_`k' "CONTROLVARS"  "`controls_`k''"
 						
@@ -427,10 +433,12 @@ program define wyoung, rclass
 
 	qui forval k = 1/`K' {
 
-		if "`subgroup'"!="" & mod(`k',`num_outcomes')==1                         noi di as text _n "subgroup: " as result `"`subgroup_`k''"'
-		else if (`num_outcomes'==0 | mod(`k',`num_outcomes')==1)                 noi di as text ""
-		if `num_outcomes'==0 | mod(`k',`num_outcomes')==1                        noi di as text "familyp: " as result `"`familyp_`k''"'
-		if `"`controlsinteract'"'!="" & (`num_outcomes'==0 | mod(`k',`num_outcomes')==1) noi di as text "controls: " as result `"`controls_`k''"'
+		* Display headers at the start of each set of outcomes (num_outcomes = 0 indicates syntax 2, where headers are displayed for every model)
+		local header = inlist(`num_outcomes',0,1) | mod(`k',`num_outcomes')==1
+		if "`subgroup'"!="" & `header'            noi di as text _n "subgroup: " as result `"`subgroup_`k''"'
+		else if `header'                          noi di as text ""
+		if `header'                               noi di as text "familyp: " as result `"`familyp_`k''"'
+		if `"`controlsinteract'"'!="" & `header'  noi di as text "controls: " as result `"`controls_`k''"'
 		
 		noi di in yellow _skip(4) `"`cmdline_`k''"'
 	

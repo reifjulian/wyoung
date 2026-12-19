@@ -78,6 +78,28 @@ foreach v in p pwyoung pbonf psidak {
 	assert abs(`v'-`v'_test)<0.000001
 }
 
+* OUTCOMEVAR does not need to be surrounded by spaces, and can appear more than once
+sysuse auto, clear
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR) familyp(_cons) familypexp reps(10) seed(20) replace
+assert model[1]=="regress mpg" & model[3]=="regress turn"
+
+sysuse auto, clear
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR, robust) familyp(_cons) familypexp reps(10) seed(20) replace
+assert model[1]=="regress mpg, robust" & model[3]=="regress turn, robust"
+
+sysuse auto, clear
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR length if !mi(OUTCOMEVAR)) familyp(length) reps(10) seed(20) replace
+assert model[1]=="regress mpg length if !mi(mpg)" & model[3]=="regress turn length if !mi(turn)"
+
+sysuse auto, clear
+rcof noi wyoung mpg headroom turn, cmd(regress price length) familyp(length) reps(10) seed(20)
+assert _rc==198
+
+* One outcome with multiple subgroups and familyp variables
+sysuse auto, clear
+wyoung mpg, cmd(regress OUTCOMEVAR displacement length) familyp(displacement length) subgroup(foreign) reps(10) seed(20) replace
+assert _N==4
+
 * Syntax 2: familyp() expressions that contain spaces. All of these forms are equivalent
 sysuse auto, clear
 wyoung, cmd("regress mpg displacement length" "regress headroom displacement length") familyp("_b[displacement]+_b[length]" "length") familypexp reps(10) seed(20)
