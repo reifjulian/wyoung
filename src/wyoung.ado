@@ -72,8 +72,12 @@ program define wyoung, rclass
 	if !mi("`cluster'") {
 		local cluster_option "cluster(`cluster')"
 		
-		* Bootstrapping will require a cluster ID variable
+		* Bootstrapping will require a cluster ID variable, which replaces the cluster variable in each bootstrap sample. Only one cluster variable is supported
 		if "`permute'"=="" {
+			if `: word count `cluster''>1 {
+				di as error "only one variable may be specified in {bf:cluster()} when bootstrapping"
+				exit 103
+			}
 			tempname id_cluster
 			local idcluster_option "idcluster(`id_cluster')"
 		}
@@ -730,7 +734,7 @@ end
 * Default permutation program
 program define _wyoung_shuffle
 
-	syntax varlist(min=1) [, strata(varname) cluster(varname)]
+	syntax varlist(min=1) [, strata(varlist) cluster(varlist)]
 
 	tempvar randsort clfirst n_init
 

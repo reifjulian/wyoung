@@ -87,6 +87,7 @@ and calculates the Westfall-Young adjusted {it:p}-values using the complete repl
 {cmd:cluster(}{help varlist:varlist}{cmd:)} specifies variables that identify clusters.  
 If {cmd:cluster()} is specified, the bootstrap/permutation samples are selected treating each cluster, as defined by {it:varlist}, as one unit of assignment.
 This option is required if {it:model} includes clustered standard errors, unless {cmd:force} is specified.
+Only one variable may be specified when bootstrapping.
 See example 3 below.
 
 {p 4 8 2}

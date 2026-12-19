@@ -557,6 +557,37 @@ assert n0==_n
 assert "`: sortedby'"=="price"
 
 
+* Multiple strata and cluster variables when permuting: equivalent to a single variable that identifies the groups
+sysuse auto, clear
+gen byte s1 = mpg>20
+gen byte s2 = _n>37
+egen s12 = group(s1 s2)
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR foreign length) familyp(foreign) reps(20) seed(20) permute(foreign) strata(s12)
+matrix A = r(table)
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR foreign length) familyp(foreign) reps(20) seed(20) permute(foreign) strata(s1 s2)
+assert mreldif(A,r(table))==0
+
+sysuse auto, clear
+gen byte c1 = mod(_n,5)
+gen byte c2 = mod(_n,2)
+egen c12 = group(c1 c2)
+bysort c12 (make): gen byte treat = foreign[1]
+sort make
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR treat length) familyp(treat) reps(20) seed(20) permute(treat) cluster(c12)
+matrix A = r(table)
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR treat length) familyp(treat) reps(20) seed(20) permute(treat) cluster(c1 c2)
+assert mreldif(A,r(table))==0
+
+* Only one cluster variable is allowed when bootstrapping
+rcof noi wyoung mpg headroom turn, cmd(regress OUTCOMEVAR treat length) familyp(treat) reps(20) seed(20) cluster(c1 c2)
+assert _rc==103
+
+* Two-way clustered standard errors, bootstrapping over one of the two cluster variables
+rcof noi wyoung mpg headroom, cmd(reghdfe OUTCOMEVAR weight length, noabsorb vce(cluster turn trunk)) familyp(weight) reps(20) seed(20)
+assert _rc==198
+wyoung mpg headroom, cmd(reghdfe OUTCOMEVAR weight length, noabsorb vce(cluster turn trunk)) familyp(weight) reps(20) seed(20) cluster(trunk)
+assert r(N_reps)==20
+
 * Custom program (replicates permute1 example)
 cap program drop myshuffle
 program define myshuffle
