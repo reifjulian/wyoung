@@ -73,7 +73,7 @@ qui {
 				gen e_`y' = rnormal(0,1)
 				gen y_`y' = e_`y'
 			}
-			wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR x") familyp(x) singlestep replace
+			wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x") familyp(x) singlestep replace
 		}
 
 		***
@@ -85,7 +85,7 @@ qui {
 			gen x = rnormal(0,1)
 			gen y = rnormal(0,1)
 			
-			wyoung, bootstraps(`NBOOT') cmd("_regress y x if subgroup==1" "_regress y x if subgroup==2" "_regress y x if subgroup==3" "_regress y x if subgroup==4" "_regress y x if subgroup==5" "_regress y x if subgroup==6" "_regress y x if subgroup==7" "_regress y x if subgroup==8" "_regress y x if subgroup==9" "_regress y x if subgroup==10") strata(subgroup) familyp(x) singlestep replace
+			wyoung, reps(`NBOOT') cmd("_regress y x if subgroup==1" "_regress y x if subgroup==2" "_regress y x if subgroup==3" "_regress y x if subgroup==4" "_regress y x if subgroup==5" "_regress y x if subgroup==6" "_regress y x if subgroup==7" "_regress y x if subgroup==8" "_regress y x if subgroup==9" "_regress y x if subgroup==10") strata(subgroup) familyp(x) singlestep replace
 		}
 				
 		***
@@ -97,7 +97,7 @@ qui {
 				gen y_`y' = exp(rnormal(0,1)) - sqrt(exp(1))
 			}
 			gen byte dummy=1
-			wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR dummy, nocons") familyp(dummy) singlestep replace
+			wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR dummy, nocons") familyp(dummy) singlestep replace
 		}
 		
 		***
@@ -114,14 +114,14 @@ qui {
 				local elist "`elist' e_`r'"
 			}
 			mata: st_replacematrix("c", makesymmetric(st_matrix("c")))
-			corr2data `elist', cov(c)
+			drawnorm `elist', cov(c)
 			
 			local beta = 0.2
 			gen x = rnormal(0,1)
 			forval y = 1/10 {
 				gen y_`y' = `beta'*x + e_`y'
 			}
-			wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR x") familyp(x) singlestep replace
+			wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x") familyp(x) singlestep replace
 		}
 		
 		***
@@ -149,20 +149,20 @@ qui {
 			* Estimate three specifications: (1) clustered standard errors + cluster bootstrap; (2) clustered standard errors + normal bootstrap; (3) iid errors + normal bootstrap
 			local current_seed "`c(seed)'"
 			preserve
-				wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR x, cluster(panel)") familyp(x) singlestep replace cluster(panel)
+				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x, cluster(panel)") familyp(x) singlestep replace cluster(panel)
 				gen vce       = "cluster"
 				gen bootstrap = "cluster"
 				save "`t'", replace
 			restore, preserve 
 				set seed `current_seed'
-				wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR x, cluster(panel)") familyp(x) singlestep replace force
+				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x, cluster(panel)") familyp(x) singlestep replace force
 				gen vce       = "cluster"
 				gen bootstrap = "standard"
 				append using "`t'"
 				save "`t'", replace
 			restore
 				set seed `current_seed'
-				wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR x") familyp(x) singlestep replace
+				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x") familyp(x) singlestep replace
 				gen vce       = "iid"
 				gen bootstrap = "standard"
 				append using "`t'"				
@@ -180,7 +180,7 @@ qui {
 			}
 			
 			* Estimate two sets of hypotheses: (1) linear: _b[x1] - 4*_b[x2] = 2 - 4*0.5 = 0 (2) nonlinear: _b[x1]*_b[x2]-1 = 2*0.5 - 1 = 0
-			wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR x1 x2") familyp(_b[x1] - 4*_b[x2]) singlestep familypexp replace
+			wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x1 x2") familyp(_b[x1] - 4*_b[x2]) singlestep familypexp replace
 			gen scenario = "linear"
 		}
 		
@@ -192,7 +192,7 @@ qui {
 				gen y_`y' = 2*x1 + 0.5*x2 + e_`y'
 			}
 			
-			wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR x1 x2") familyp( _b[x1]*_b[x2] - 1) singlestep familypexp replace
+			wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x1 x2") familyp( _b[x1]*_b[x2] - 1) singlestep familypexp replace
 			gen scenario = "nonlinear"
 		}		
 		
@@ -206,7 +206,7 @@ qui {
 				gen e_`y' = rnormal(0,1)
 				gen y_`y' = e_`y'
 			}
-			wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR treat1 treat2") familyp(treat1 treat2) singlestep replace
+			wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR treat1 treat2") familyp(treat1 treat2) singlestep replace
 		}
 		
 		***
@@ -221,11 +221,11 @@ qui {
 			
 			local current_seed "`c(seed)'"
 			preserve
-				wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) singlestep replace
+				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) singlestep replace
 				save "`t'", replace
 			restore
 				set seed `current_seed'
-				wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) permute(treat) singlestep replace
+				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) permute(treat) singlestep replace
 				drop coef stderr p pbonf* psidak*
 				ren pwy* pwy*_permute
 				merge 1:1 k model outcome familyp using "`t'", assert(match) nogenerate
@@ -249,11 +249,11 @@ qui {
 
 			local current_seed "`c(seed)'"
 			preserve
-				wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) strata(strata) singlestep replace
+				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) strata(strata) singlestep replace
 				save "`t'", replace
 			restore
 				set seed `current_seed'
-				wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) permute(treat) strata(strata) singlestep replace
+				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) permute(treat) strata(strata) singlestep replace
 				drop coef stderr p pbonf* psidak*
 				ren pwy* pwy*_permute
 				merge 1:1 k model outcome familyp using "`t'", assert(match) nogenerate
@@ -293,32 +293,6 @@ qui {
 				merge 1:1 k model outcome familyp using "`t'", assert(match) nogenerate				
 		}		
 		
-		***
-		* Permutation: average treatment effect = E[\beta] = 0, but sharp null is false (not used)
-		***
-		if "`scen'"=="permutesharpnull" {
-
-			* Expand to 1,000 obs to achieve sufficient power
-			expand 10
-
-			gen treat = round(runiform())
-			gen beta = 10
-			replace beta = -beta if mod(_n,2)==1		
-			qui forval y = 1/10 {		
-				gen e_`y' = rnormal(0,1)
-				gen y_`y' = e_`y' + beta*treat
-			}
-			preserve
-				wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) singlestep replace
-				save "`t'", replace
-			restore
-				wyoung y_*, bootstraps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) permute(treat) singlestep replace
-				drop coef stderr p pbonf* psidak*
-				ren pwy* pwy*_permute
-				merge 1:1 k model outcome familyp using "`t'", assert(match) nogenerate
-		}
-		
-
 		***
 		* Save results for each simulation
 		***

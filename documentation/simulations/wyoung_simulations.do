@@ -1,6 +1,6 @@
 *********************************************************************************************************************
 *********************************************************************************************************************
-* This script provides companion code for the -wyoung- Stata command. See www.nber.org/workplacewellness/s/wyoung.pdf for additional details.
+* This script provides companion code for the -wyoung- Stata command. See https://reifjulian.github.io/wyoung/documentation/wyoung.pdf for additional details.
 
 * Citation:
 * Jones, D., D. Molitor, and J. Reif. "What Do Workplace Wellness Programs Do? Evidence from the Illinois Workplace Wellness Study." Quarterly Journal of Economics, November 2019, 134(4): 1747-1791.
@@ -115,6 +115,10 @@ foreach scen of local scenarios {
 }
 
 
+* Numbers of simulations and of bootstraps/permutations, formatted for the table notes
+local NSIM_txt  = strtrim("`: di %12.0fc `NSIM''")
+local NBOOT_txt = strtrim("`: di %12.0fc `NBOOT''")
+
 ***********************************
 * Calculate family-wise error rates for Table 1
 ***********************************
@@ -166,7 +170,6 @@ drop dummy
 order var normal subgroup simulation_correlated lognormal 
 
 replace var = "Unadjusted"      if var=="p_05"
-replace var = "Bonferroni"      if var=="pbonf1_05"
 replace var = "Bonferroni-Holm" if var=="pbonf_05"
 replace var = "Sidak-Holm"      if var=="psidak_05"
 replace var = "Westfall-Young"  if var=="pwyoung_05"
@@ -193,7 +196,7 @@ label var subgroup "Multiple subgroups"
 label var lognormal "Lognormal errors"
 label var simulation_correlated "Correlated errors"
 
-local fn "Notes: Table reports the proportion of 2,000 simulations where at least one null hypothesis in a family of 10 hypotheses was rejected. In the simulations reported in columns (1), (2), and (4), all hypotheses are true, so lower rejection rates indicate better performance. In contrast, for the simulation reported in column (3), all hypotheses are false, so higher rejection rates indicate better performance. The Westfall-Young adjustment is applied using 1,000 bootstraps."
+local fn "Notes: Table reports the proportion of `NSIM_txt' simulations where at least one null hypothesis in a family of 10 hypotheses was rejected. In the simulations reported in columns (1), (2), and (4), all hypotheses are true, so lower rejection rates indicate better performance. In contrast, for the simulation reported in column (3), all hypotheses are false, so higher rejection rates indicate better performance. The Westfall-Young adjustment is applied using `NBOOT_txt' bootstraps."
 texsave using "`tbldir'/wyoung1.tex", hlines(-3) autonumber nofix marker("tab:wyoung1") title("Family-wise rejection proportions at \(\alpha = 0.05\)") footnote("`fn'") varlabels replace
 
 
@@ -238,7 +241,6 @@ drop dummy
 order var v_iid_b_standard v_cluster_b_standard v_cluster_b_cluster 
 
 replace var = "Unadjusted"      if var=="p_05"
-replace var = "Bonferroni"      if var=="pbonf1_05"
 replace var = "Bonferroni-Holm" if var=="pbonf_05"
 replace var = "Sidak-Holm"      if var=="psidak_05"
 replace var = "Westfall-Young"  if var=="pwyoung_05"
@@ -268,7 +270,7 @@ label var v_iid_b_standard "(1)"
 label var v_cluster_b_standard "(2)"
 label var v_cluster_b_cluster "(3)"
 
-local fn "Notes: Table reports the proportion of 2,000 simulations where at least one null hypothesis in a family of 10 hypotheses was rejected. The difference between columns (1) and (2) is the assumption about the standard errors (homoskedastic or clustered). The difference between columns (2) and (3) is the method of bootstrapping (resampling over individual observations versus clusters), which matters only for the Westfall-Young adjustment. All null hypotheses are true, so lower rejection rates indicate better performance. Each simulation generated 100 panels (clusters) with 10 time periods. The Westfall-Young adjustment is applied using 1,000 bootstraps."
+local fn "Notes: Table reports the proportion of `NSIM_txt' simulations where at least one null hypothesis in a family of 10 hypotheses was rejected. The difference between columns (1) and (2) is the assumption about the standard errors (homoskedastic or clustered). The difference between columns (2) and (3) is the method of bootstrapping (resampling over individual observations versus clusters), which matters only for the Westfall-Young adjustment. All null hypotheses are true, so lower rejection rates indicate better performance. Each simulation generated 100 panels (clusters) with 10 time periods. The Westfall-Young adjustment is applied using `NBOOT_txt' bootstraps."
 texsave using "`tbldir'/wyoung2.tex", hlines(-4) nofix marker("tab:wyoung2") title("Family-wise rejection proportions at \(\alpha = 0.05\), when the data generating process is serially correlated") footnote("`fn'") varlabels replace
 
 ***********************************
@@ -315,7 +317,6 @@ drop dummy
 order var multiplefamilyp linear nonlinear
 
 replace var = "Unadjusted"      if var=="p_05"
-replace var = "Bonferroni"      if var=="pbonf1_05"
 replace var = "Bonferroni-Holm" if var=="pbonf_05"
 replace var = "Sidak-Holm"      if var=="psidak_05"
 replace var = "Westfall-Young"  if var=="pwyoung_05"
@@ -338,7 +339,7 @@ label var linear "Linear restriction"
 label var nonlinear "Nonlinear restriction"
 label var multiplefamilyp "Multiple regressors"
 
-local fn "Notes: Table reports the proportion of 2,000 simulations where at least one null hypothesis in the family was rejected. All null hypotheses are true, so lower rejection rates indicate better performance. Section \ref{SS-multiple regressors} describes the data-generating process used in column (1). Section \ref{SS-combination} describes the data-generating process used in columns (2) and (3). The Westfall-Young adjustment is applied using 1,000 bootstraps."
+local fn "Notes: Table reports the proportion of `NSIM_txt' simulations where at least one null hypothesis in the family was rejected. All null hypotheses are true, so lower rejection rates indicate better performance. Section \ref{SS-multiple regressors} describes the data-generating process used in column (1). Section \ref{SS-combination} describes the data-generating process used in columns (2) and (3). The Westfall-Young adjustment is applied using `NBOOT_txt' bootstraps."
 texsave using "`tbldir'/wyoung3.tex", hlines(-2) autonumber nofix marker("tab:wyoung3") title("Family-wise rejection proportions at \(\alpha = 0.05\), when testing hypotheses with multiple regressors or restrictions") footnote("`fn'") varlabels replace
 
 
@@ -366,7 +367,7 @@ collapse (mean) *_*, by(scenario) fast
 list
 
 ***
-* Format and output LaTeX -- put bootstrap/permute in 1 column, and sharpnulls in second column
+* Format and output LaTeX
 ***
 
 gen dummy=1
@@ -387,7 +388,6 @@ drop dummy
 order var permute strata cluster
 
 replace var = "Unadjusted"      if var=="p_05"
-replace var = "Bonferroni"      if var=="pbonf1_05"
 replace var = "Bonferroni-Holm" if var=="pbonf_05"
 replace var = "Sidak-Holm"      if var=="psidak_05"
 replace var = "Westfall-Young (bootstrap)"  if var=="pwyoung_05"
@@ -406,9 +406,6 @@ foreach v of varlist permute strata cluster {
 	replace `v' = subinstr(`v',".000","",1)
 
 	replace `v' = "" if `v'=="."
-	replace `v' = "Individual"  if var=="Random assignment" & "`v'"=="permute"
-	replace `v' = "Stratified"  if var=="Random assignment" & "`v'"=="strata"	
-	replace `v' = "Clustered"  if var=="Random assignment" & "`v'"=="cluster"
 }
 
 label var var "Adjustment method"
@@ -416,7 +413,7 @@ label var permute "Individual"
 label var strata "Stratified"
 label var cluster "Clustered"
 
-local fn "Notes: Table reports the proportion of 2,000 simulations where at least one null hypothesis in the family was rejected. All null hypotheses are true, so lower rejection rates indicate better performance. In column (1), individuals are randomly assigned to treatment with a probability of 0.5. In column (2), assignment is stratified into 10 equally sized strata. In column (3), treatment is assigned at the cluster level, with 100 clusters of 10 observations each. The Westfall-Young adjustments are applied using 1,000 bootstraps/permutations."
+local fn "Notes: Table reports the proportion of `NSIM_txt' simulations where at least one null hypothesis in the family was rejected. All null hypotheses are true, so lower rejection rates indicate better performance. In column (1), individuals are randomly assigned to treatment with a probability of 0.5. In column (2), assignment is stratified into 10 equally sized strata. In column (3), treatment is assigned at the cluster level, with 100 clusters of 10 observations each. The Westfall-Young adjustments are applied using `NBOOT_txt' bootstraps/permutations."
 local headerlines `"headerlines2("& \multicolumn{3}{c}{Method of random assignment} \tabularnewline" "\cmidrule{2-4}")"'
 texsave using "`tbldir'/wyoung4.tex", hlines(-2) autonumber nofix marker("tab:wyoung4") title("Family-wise rejection proportions at \(\alpha = 0.05\), when treatment is randomized") footnote("`fn'") varlabels `headerlines' replace
 
