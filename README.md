@@ -92,9 +92,7 @@ program define myshuffle
 	gen double `randsort' = uniform()
 	sort `randsort', stable
 	gen `shuffled' = `varlist'[`n_init']
-
-	drop `varlist'
-	ren `shuffled' `varlist'
+	replace `varlist' = `shuffled'
 end
 
 sysuse auto, clear

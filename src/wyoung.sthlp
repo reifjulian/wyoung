@@ -251,9 +251,7 @@ sizes across bootstraps/permutations.
 
 {col 8}{cmd:     {stata gen `shuffled' = `varlist'[`n_init']}}
 
-{col 8}{cmd:     {stata drop `varlist'}}
-
-{col 8}{cmd:     {stata ren `shuffled' `varlist'}}
+{col 8}{cmd:     {stata replace `varlist' = `shuffled'}}
 
 {col 8}{cmd: {stata end }}
 

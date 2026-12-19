@@ -504,8 +504,8 @@ program define wyoung, rclass
 		}
 	}
 
-	* Issue error if user is estimating a model with clustered standard errors AND did not specify a resampling cluster (unless force option specified)
-	if "`vce_cluster'"=="1" & mi("`cluster'") {
+	* Issue error if user is estimating a model with clustered standard errors AND did not specify a resampling cluster (unless force option specified). Not relevant if there is no resampling
+	if "`vce_cluster'"=="1" & mi("`cluster'") & "`resampling'"!="noresampling" {
 		if mi("`force'") {
 			di as error "estimating model with clustered standard errors, but {bf:cluster()} option was not specified; specify {bf:force} to override"
 			exit 198
@@ -539,7 +539,9 @@ program define wyoung, rclass
             else {
                 bsample, `strata_option' `cluster_option' `idcluster_option'
 				
+				* Replace the cluster variable with the new cluster ID, keeping its position in the dataset
 				if "`cluster'"!="" {
+					order `id_cluster', before(`cluster')
 					drop `cluster'
 					ren `id_cluster' `cluster'
 				}				
@@ -790,8 +792,8 @@ program define _wyoung_shuffle
 	foreach var in `varlist' {
 		local j = `j'+1
 		by `strata' `cluster': replace `new`j'' = `new`j''[_n-1] if mi(`new`j'')
-		drop `var'
-		ren `new`j'' `var'
+		replace `var' = `new`j''
+		drop `new`j''
 	}
 end
 

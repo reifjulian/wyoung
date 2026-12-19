@@ -131,6 +131,10 @@ rcof noi wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length, c
 assert _rc==198
 wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length, cluster(rep78)) familyp(displacement) reps(10) seed(20) force
 
+* cluster() is not required when there is no resampling
+sysuse auto, clear
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length, cluster(rep78)) familyp(displacement) noresampling
+
 *********************************************
 * Subgroup example (two outcomes X two subgroups)
 *********************************************
@@ -695,6 +699,29 @@ gen byte treatment_indicator_w_a_longname = foreign
 assert strlen("treatment_indicator_w_a_longname")==32
 wyoung mpg headroom turn, cmd(regress OUTCOMEVAR treatment_indicator_w_a_longname length) familyp(treatment_indicator_w_a_longname) reps(10) seed(20) permute(treatment_indicator_w_a_longname)
 assert mreldif(A,r(table))==0
+
+* Resampling does not change the order of the variables in the dataset, so a range of variables can be specified in the model
+sysuse auto, clear
+gen byte treat = foreign
+order treat, before(length)
+wyoung mpg headroom, cmd(regress OUTCOMEVAR treat length) familyp(treat) permute(treat) reps(10) seed(20)
+matrix A = r(table)
+wyoung mpg headroom, cmd(regress OUTCOMEVAR treat-length) familyp(treat) permute(treat) reps(10) seed(20)
+assert mreldif(A,r(table))==0
+
+sysuse auto, clear
+gen clid = mod(_n,15)
+order clid, after(trunk)
+wyoung mpg headroom, cmd(regress OUTCOMEVAR trunk clid weight) familyp(weight) cluster(clid) reps(10) seed(20)
+matrix A = r(table)
+wyoung mpg headroom, cmd(regress OUTCOMEVAR trunk-weight) familyp(weight) cluster(clid) reps(10) seed(20)
+assert mreldif(A,r(table))==0
+
+* String cluster variable
+tostring clid, gen(clstr)
+order clstr, after(trunk)
+wyoung mpg headroom, cmd(regress OUTCOMEVAR trunk weight) familyp(weight) cluster(clstr) reps(10) seed(20)
+assert r(N_reps)==10
 
 * Custom program (replicates permute1 example)
 cap program drop myshuffle
