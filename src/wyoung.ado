@@ -539,6 +539,11 @@ program define wyoung, rclass
 			}
 		}
 		
+		* Results from each sample are posted to a file
+		tempname bs_post
+		if !mi("`detail'") postfile `bs_post' float(i k pstar p N) using "`bs'"
+		else               postfile `bs_post' float(i k pstar p)   using "`bs'"
+		
 		qui forval i = 1/`N' {
 
 			* Do a permutation, OR draw a random sample with replacement
@@ -593,24 +598,14 @@ program define wyoung, rclass
 			}
 			
 			* Store results from each model k
-			drop _all
-			set obs `K'
-			gen i = `i'
-			gen k = _n
-			gen pstar = .
-			gen p = .
-			if !mi("`detail'") gen N = .
-			qui forval k = 1/`K' {
-				replace pstar = `pstar_`k'' in `k'
-				replace p  = `p_`k'' in `k'
-				if !mi("`detail'") replace N = `Ni_`k'' in `k'
+			forval k = 1/`K' {
+				if !mi("`detail'") post `bs_post' (`i') (`k') (`pstar_`k'') (`p_`k'') (`Ni_`k'')
+				else               post `bs_post' (`i') (`k') (`pstar_`k'') (`p_`k'')
 			}
-			
-			if `i'>1 append using "`bs'"
-			save "`bs'", replace
 			
 			restore, preserve
 		}
+		postclose `bs_post'
 
 		***
 		* Calculate Westfall-Young adjusted p-vals
