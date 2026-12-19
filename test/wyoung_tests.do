@@ -1029,6 +1029,59 @@ matrix A = r(table)
 assert "`: rowfullnames A'"=="mpg:r1 headroom:r2"
 
 
+*******************************
+* Compare Bonferroni-Holm, Bonferroni, and Sidak p-values to those reported by -test- and -testnl-
+*******************************
+
+* One model, four coefficients
+sysuse auto, clear
+regress mpg displacement length weight headroom
+foreach m in holm bonferroni sidak {
+	qui test (displacement) (length) (weight) (headroom), mtest(`m')
+	matrix T_`m' = r(mtest)
+}
+wyoung mpg, cmd(regress OUTCOMEVAR displacement length weight headroom) familyp(displacement length weight headroom) noresampling singlestep replace
+assert _N==4
+forval k = 1/4 {
+	assert reldif(p[`k'],       T_holm[`k',3])<1e-8
+	assert reldif(pbonf[`k'],   T_holm[`k',4])<1e-8
+	assert reldif(pbonf1[`k'],  T_bonferroni[`k',4])<1e-8
+	assert reldif(psidak1[`k'], T_sidak[`k',4])<1e-8
+}
+
+* Three outcomes: -mvreg- yields the same estimates as three separate regressions
+sysuse auto, clear
+mvreg mpg headroom turn = displacement length
+foreach m in holm bonferroni sidak {
+	qui test ([mpg]displacement) ([headroom]displacement) ([turn]displacement), mtest(`m')
+	matrix T_`m' = r(mtest)
+}
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length) familyp(displacement) noresampling singlestep replace
+assert _N==3
+forval k = 1/3 {
+	assert reldif(p[`k'],       T_holm[`k',3])<1e-8
+	assert reldif(pbonf[`k'],   T_holm[`k',4])<1e-8
+	assert reldif(pbonf1[`k'],  T_bonferroni[`k',4])<1e-8
+	assert reldif(psidak1[`k'], T_sidak[`k',4])<1e-8
+}
+
+* Three nonlinear hypotheses
+sysuse auto, clear
+regress mpg displacement length weight
+foreach m in holm bonferroni sidak {
+	qui testnl (_b[displacement]*_b[length]=0) (_b[weight]^2=0) (_b[length]*_b[weight]=0), mtest(`m')
+	matrix T_`m' = r(mtest)
+}
+local model "regress mpg displacement length weight"
+wyoung, cmd("`model'" "`model'" "`model'") familyp("_b[displacement]*_b[length]" "_b[weight]^2" "_b[length]*_b[weight]") familypexp noresampling singlestep replace
+assert _N==3
+forval k = 1/3 {
+	assert reldif(p[`k'],       T_holm[`k',3])<1e-8
+	assert reldif(pbonf[`k'],   T_holm[`k',4])<1e-8
+	assert reldif(pbonf1[`k'],  T_bonferroni[`k',4])<1e-8
+	assert reldif(psidak1[`k'], T_sidak[`k',4])<1e-8
+}
+
 /* EXAMPLE SHUFFLES (QC code for the _wyoung_shuffle program defined in wyoung.ado)
 
 * Simple shuffle
