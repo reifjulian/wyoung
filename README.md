@@ -1,6 +1,6 @@
 # WYOUNG: control the family-wise error rate when performing multiple hypothesis tests
 
-- Current version: `2.0.1 30jan2026`
+- Current version: `2.1 19dec2026`
 - Jump to: [`overview`](#overview) [`installation`](#installation) [`examples`](#examples) [`update history`](#update-history) [`citation`](#citation) 
 
 -----------
@@ -108,6 +108,15 @@ wyoung `yvars', cmd(regress OUTCOMEVAR treat) familyp(treat) permute(treat) perm
 Additional examples, including clustered standard errors and different controls for each outcome, are available by typing `help wyoung` in Stata.
 
 ## Update History
+* **2.1**
+  - `wyoung` now requires Stata version 16 or later
+  - replications where a p-value cannot be calculated are now dropped, with a warning. previously they were counted as non-rejections
+  - fixed handling of tied p-values
+  - fixed bugs affecting `permute()` when specifying multiple variables with `cluster()`, multiple `strata()` or `cluster()` variables, or long variable names
+  - clustered standard errors are now detected for commands such as `ivreg2`. bootstrap `cluster()` accepts one variable
+  - `controls()` and `controlsinteract()` now support factor variables and empty sets. `subgroup()` supports integer-valued float variables
+  - faster resampling and improved numerical precision. rows of `r(table)` are now labeled
+
 * **2.0.1**
   - fixed bug affecting `permute()` when performing nonlinear tests
 

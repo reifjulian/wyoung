@@ -329,7 +329,8 @@ assert _rc==2001
 * 4) Insufficient variation
 sysuse auto, clear
 replace mpg = 100
-cap wyoung mpg headroom turn, cmd("regress OUTCOMEVAR displacement length") familyp(displacement) reps(100) seed(20) replace
+rcof noi wyoung mpg headroom turn, cmd("regress OUTCOMEVAR displacement length") familyp(displacement) reps(100) seed(20) replace
+assert _rc==504
 
 *****
 * ivreg2 example (requires ivreg2 to be installed)
