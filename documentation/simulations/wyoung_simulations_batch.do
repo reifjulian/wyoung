@@ -42,6 +42,10 @@ cap mkdir "`outdir'/logs"
 
 log using "`outdir'/logs/simulation_`scen'_`first'_`last'.log", text replace name(batch)
 
+* Record the start time
+local start_time = clock(c(current_date) + " " + c(current_time), "DMY hms")
+di "Start date and time: $S_DATE $S_TIME"
+
 ***********************************
 * Run simulations `first' through `last' for the scenario
 ***********************************
@@ -331,6 +335,11 @@ qui {
 	compress
 	save "`outdir'/batches/simulation_`scen'_`first'_`last'.dta", replace
 }
+
+* Report the runtime of this batch
+di "End date and time: $S_DATE $S_TIME"
+local runtime = (clock(c(current_date) + " " + c(current_time), "DMY hms") - `start_time') / 1000 / 3600
+di as text "Runtime (hours): " as result %6.2f `runtime'
 
 log close batch
 

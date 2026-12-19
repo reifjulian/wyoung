@@ -41,6 +41,12 @@ cap mkdir "`outdir'/batches"
 local tbldir "tables"
 cap mkdir "`tbldir'"
 
+* Initialize log
+cap mkdir "`outdir'/logs"
+cap log close
+local datetime : di %tcCCYY.NN.DD!-HH.MM.SS `=clock("$S_DATE $S_TIME", "DMYhms")'
+log using "`outdir'/logs/`datetime'.log.txt", text
+
 local NSIM  = 2000
 local NBOOT = 1000
 local NOBS  = 100
@@ -58,6 +64,10 @@ local scenarios "normal subgroup lognormal correlated cluster lincom nlcom multi
 if mi("$DOBATCH_MAX_STATA_JOBS")     global DOBATCH_MAX_STATA_JOBS = `MAXJOBS'
 if mi("$DOBATCH_MIN_CPUS_AVAILABLE") global DOBATCH_MIN_CPUS_AVAILABLE = 1
 
+* Record the start time
+local start_time = clock(c(current_date) + " " + c(current_time), "DMY hms")
+di "Start date and time: $S_DATE $S_TIME"
+
 * Simulations first, ..., last are assigned to each batch
 * Note: each batch sets its own seed and random-number stream (see wyoung_simulations_batch.do). The results are therefore reproducible,
 * and do not depend on the order in which the batches are run or on which scenarios are included. They do depend on NSIM and NBATCH
@@ -73,6 +83,11 @@ foreach scen of local scenarios {
 
 * Wait until all the batches have finished
 dobatch_wait
+
+* Report the runtime of the simulations. Note: -dobatch_wait- checks for finished jobs at intervals (5 minutes by default), so the runtime is rounded up to that interval.
+di "End date and time: $S_DATE $S_TIME"
+local runtime = (clock(c(current_date) + " " + c(current_time), "DMY hms") - `start_time') / 1000 / 3600
+di as text "Runtime (hours): " as result %6.2f `runtime'
 
 * Combine the batches for each scenario
 foreach scen of local scenarios {
@@ -405,5 +420,6 @@ local fn "Notes: Table reports the proportion of 2,000 simulations where at leas
 local headerlines `"headerlines2("& \multicolumn{3}{c}{Method of random assignment} \tabularnewline" "\cmidrule{2-4}")"'
 texsave using "`tbldir'/wyoung4.tex", hlines(-2) autonumber nofix marker("tab:wyoung4") title("Family-wise rejection proportions at \(\alpha = 0.05\), when treatment is randomized") footnote("`fn'") varlabels `headerlines' replace
 
-** EOF
+cap log close
 
+** EOF
