@@ -95,7 +95,7 @@ belong to the same cluster only if they share both the same stratum and the same
 This option is required if {it:model} includes clustered standard errors, unless {cmd:force} is specified.
 Only one variable may be specified when bootstrapping.
 Missing values are not allowed during resampling unless {cmd:force} is specified.
-See example 3 below.
+See example 3 below and the note on bootstrap cluster IDs under Remarks.
 
 {p 4 8 2}
 {cmd:permute(}{help varlist:varlist}{cmd:)} instructs {cmd:wyoung} to permute (rerandomize) {it:varlist} instead of drawing a bootstrap sample.
@@ -193,6 +193,11 @@ With {cmd:i.group}, the default base category can change across resamples.
 Even with {cmd:ib0.group}, if either category is absent from a resample, the intended
 comparison cannot be estimated. Stata may still report a coefficient for {cmd:2.group}
 that represents a different comparison.
+
+{p 4 4 2}In each bootstrap sample, {cmd:wyoung} replaces the cluster IDs to distinguish repeated draws of the same cluster.
+If you also use the original cluster ID in an {cmd:if} condition, as a regressor, or in {cmd:subgroup()},
+first run {cmd:clonevar boot_id = id}. Use {cmd:cluster(boot_id)} in {cmd:wyoung}
+and {cmd:vce(cluster boot_id)} in the model, keeping {cmd:id} for other uses.
 
 
 {title:Citation}
