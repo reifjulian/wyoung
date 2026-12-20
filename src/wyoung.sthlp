@@ -86,6 +86,7 @@ and calculates the Westfall-Young adjusted {it:p}-values using the complete repl
 
 {p 4 8 2}
 {cmd:strata(}{help varlist:varlist}{cmd:)} specifies variables that identify strata. If {cmd:strata()} is specified, bootstrap/permutation samples are selected within each stratum.
+Missing values are not allowed during resampling unless {cmd:force} is specified.
 
 {p 4 8 2}
 {cmd:cluster(}{help varlist:varlist}{cmd:)} specifies variables that identify clusters.  
@@ -93,6 +94,7 @@ Each cluster is resampled as a unit. When {cmd:strata()} is specified, observati
 belong to the same cluster only if they share both the same stratum and the same cluster ID.
 This option is required if {it:model} includes clustered standard errors, unless {cmd:force} is specified.
 Only one variable may be specified when bootstrapping.
+Missing values are not allowed during resampling unless {cmd:force} is specified.
 See example 3 below.
 
 {p 4 8 2}
@@ -113,8 +115,12 @@ In your program, parse the inputs using the {help syntax:syntax} command:
 {p 12 12 2} {cmd:. syntax varlist [, strata(varlist) cluster(varlist) option1(string)]}
 
 {p 4 8 2}
-{cmd:force} allows the user to include a model with clustered standard errors without also specifying the {cmd:cluster()} bootstrap option,
-and to permute variables with missing values.
+{cmd:force} issues a warning instead of an error when a model uses clustered standard errors
+without a corresponding {cmd:cluster()} option or when variables specified in {cmd:permute()},
+{cmd:cluster()}, or {cmd:strata()} contain missing values.
+Missing cluster or stratum IDs can cause the original estimation sample and the resampling
+sample to differ. For example, a bootstrap draw can assign a new cluster ID to observations
+excluded from the original regression because their cluster ID was missing.
 
 {p 4 8 2}
 {cmdab:single:step} computes the single-step adjusted {it:p}-value in addition to the step-down value. Resampling-based single-step methods often control type III (sign) error rates. Whether their
@@ -210,7 +216,7 @@ that represents a different comparison.
 
 {p 4 4 2}3. Employ clustered standard errors.
 
-{col 8}{cmd:. {stata wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length, cluster(rep78)) cluster(rep78) familyp(displacement) reps(100) seed(20)}}
+{col 8}{cmd:. {stata wyoung mpg headroom trunk, cmd(regress OUTCOMEVAR displacement length, cluster(turn)) cluster(turn) familyp(displacement) reps(100) seed(20)}}
 
 {p 4 4 2}4. Estimate models separately for the two subgroups defined by {it:foreign} (3 X 2 = 6 hypotheses).
 

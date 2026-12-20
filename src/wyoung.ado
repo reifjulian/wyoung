@@ -74,6 +74,21 @@ program define wyoung, rclass
 	}
 	
 	* Strata and cluster options
+	if "`resampling'"!="noresampling" {
+		foreach option in strata cluster {
+			foreach v of local `option' {
+				quietly count if mi(`v')
+				if r(N)>0 {
+					if mi("`force'") {
+						di as error "`option' variable " as result "`v'" as error " has missing values; specify {bf:force} to override"
+						exit 459
+					}
+					di as error "Warning: `option' variable " as result "`v'" as error " has missing values" _n
+				}
+			}
+		}
+	}
+
 	if !mi("`strata'") local strata_option "strata(`strata')"
 	
 	if !mi("`cluster'") {

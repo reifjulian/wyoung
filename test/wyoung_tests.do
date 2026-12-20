@@ -71,7 +71,8 @@ cf _all using "compare/examp1.dta"
 * Example 3 (clustered standard errors)
 *********************************************
 sysuse auto, clear
-wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length, cluster(rep78)) cluster(rep78) familyp(displacement) reps(100) seed(20) replace
+* rep78 has five missing values. Retain the original bootstrap sample design with force.
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length, cluster(rep78)) cluster(rep78) familyp(displacement) reps(100) seed(20) replace force
 ren p* p*_test
 merge 1:1 k using "compare/examp3.dta", assert(match) nogenerate
 foreach v in p pwyoung pbonf psidak {
@@ -125,7 +126,21 @@ assert mreldif(A,r(table))==0
 wyoung, cmd("regress mpg displacement length" "regress headroom displacement length") familyp(`" "displacement" "length" "') reps(10) seed(20)
 assert mreldif(A,r(table))==0
 
-* Failing to specify bootwstrap cluster should generate an error when clustering, unless force option is specified
+* Missing cluster and strata IDs require force only when resampling
+sysuse auto, clear
+gen byte treat = rep78>=4
+local opts cmd(regress OUTCOMEVAR treat) familyp(treat) reps(5) seed(20)
+foreach option in cluster strata {
+	rcof noi wyoung mpg, `opts' `option'(rep78)
+	assert _rc==459
+	wyoung mpg, `opts' `option'(rep78) force
+	rcof noi wyoung mpg, `opts' `option'(foreign rep78) permute(treat)
+	assert _rc==459
+	wyoung mpg, `opts' `option'(foreign rep78) permute(treat) force
+	wyoung mpg, `opts' `option'(rep78) noresampling
+}
+
+* Failing to specify bootstrap cluster should generate an error when clustering, unless force option is specified
 sysuse auto, clear
 rcof noi wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length, cluster(rep78)) familyp(displacement) reps(10) seed(20)
 assert _rc==198
@@ -543,7 +558,7 @@ wyoung, cmd("regress mpg displacement length" "regress headroom displacement len
 cf _all using "compare/hf_example2.dta"
  
 sysuse auto.dta, clear
-wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length, cluster(rep78)) cluster(rep78) familyp(displacement) reps(100) seed(20) replace
+wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length, cluster(rep78)) cluster(rep78) familyp(displacement) reps(100) seed(20) replace force
 keep k p*
 ren p* newp*
 merge 1:1 k using "compare/hf_example3.dta", assert(match) nogenerate
@@ -665,11 +680,13 @@ assert _rc==9
 assert n0==_n
 assert "`: sortedby'"=="price"
 
-* Observations with a missing cluster value are treated as one cluster, so treatment must be constant among them
+* With force, treatment must still be constant among observations with a missing cluster ID
 replace clusterid = . if clusterid<=5
 qui sum t1 if mi(clusterid)
 assert r(sd)>0
 rcof noi wyoung mpg headroom, cmd(regress OUTCOMEVAR t1 t2 length) familyp(t1 t2) reps(10) seed(20) permute(t1 t2) cluster(clusterid)
+assert _rc==459
+rcof noi wyoung mpg headroom, cmd(regress OUTCOMEVAR t1 t2 length) familyp(t1 t2) reps(10) seed(20) permute(t1 t2) cluster(clusterid) force
 assert _rc==9
 
 sysuse auto, clear
