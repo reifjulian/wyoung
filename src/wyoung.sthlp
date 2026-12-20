@@ -179,6 +179,15 @@ the user should specify the list of models as
 When specifying different samples, you may want to appropriately specify {cmd:strata(}{help varlist:varlist}{cmd:)} to ensure balanced sample
 sizes across bootstraps/permutations.
 
+{p 4 4 2}When using factor variables, specify the base category explicitly if the hypothesis depends on it.
+For example, to compare category 2 with category 0, specify
+{cmd:cmd(regress OUTCOMEVAR ib0.group) familyp(2.group)} instead of
+{cmd:cmd(regress OUTCOMEVAR i.group) familyp(2.group)}.
+With {cmd:i.group}, the default base category can change across resamples.
+Even with {cmd:ib0.group}, if either category is absent from a resample, the intended
+comparison cannot be estimated. Stata may still report a coefficient for {cmd:2.group}
+that represents a different comparison.
+
 
 {title:Citation}
 
