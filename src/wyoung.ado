@@ -629,11 +629,11 @@ program define wyoung, rclass
 
 		* Step 2(b). Enforce monotonicity with successive minima to produce step-down p-values. Include -k in the sort to break ties in the same order as in step 5 ("sort p k").
 		gsort i -p -k
-		qui by i: gen qstar = pstar if _n==1
+		qui by i: gen double qstar = pstar if _n==1
 		qui by i: replace qstar = min(qstar[_n-1],pstar) if _n>1
 		
 		* Define minimum for single-step p-value
-		qui by i: egen qstar1 = min(pstar)
+		qui by i: egen double qstar1 = min(pstar)
 		
 		if !mi("`detail'") local Nstats "(mean) Navg=N (min) Nmin=N (max) Nmax=N"
 
@@ -641,8 +641,8 @@ program define wyoung, rclass
 		qui gen counter  = qstar <=p
 		qui gen counter1 = qstar1<=p
 		collapse (sum) counter* `Nstats', by(k) fast
-		qui gen pwyoung  = counter /`N_reps'
-		qui gen pwyoung1 = counter1/`N_reps'
+		qui gen double pwyoung  = counter /`N_reps'
+		qui gen double pwyoung1 = counter1/`N_reps'
 		drop counter*
 		
 		assert pwyoung<=pwyoung1
