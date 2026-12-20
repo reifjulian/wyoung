@@ -720,8 +720,9 @@ program define wyoung, rclass
 	qui replace    pbonf = min(max(p*`j',pbonf[_n-1]),1) if _n>1
 
 	* Note: 1-(1-p)^j is calculated as -expm1(j*ln1m(p)), which is accurate for very small values of p
-	qui gen double psidak = min(-expm1(`j'*ln1m(p)),1) if _n==1
-	qui replace    psidak = min(max(-expm1(`j'*ln1m(p)),psidak[_n-1]),1) if _n>1
+	* Handle p=1 explicitly because ln1m(1) returns missing
+	qui gen double psidak = cond(p==1, 1, -expm1(`j'*ln1m(p)))
+	qui replace    psidak = max(psidak,psidak[_n-1]) if _n>1
 	
 	if !mi("`detail'") local Ns "N Navg Nmin Nmax"
 	if !mi("`subgroup'") local subgroup subgroup
@@ -746,7 +747,7 @@ program define wyoung, rclass
 	* Single-step values
 	if !mi("`singlestep'")  {
 		gen double pbonf1 = min(`K'*p,1)
-		gen double psidak1 = -expm1(`K'*ln1m(p))
+		gen double psidak1 = cond(p==1, 1, -expm1(`K'*ln1m(p)))
 		label var pbonf1 "Bonferroni p-value (single-step)"
 		label var psidak1 "Sidak p-value (single-step)"
 	}

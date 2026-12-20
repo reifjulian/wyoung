@@ -1076,6 +1076,18 @@ assert "`: rowfullnames A'"=="mpg:r1 headroom:r2"
 * Compare Bonferroni-Holm, Bonferroni, and Sidak p-values to those reported by -test- and -testnl-
 *******************************
 
+* Both Sidak adjustments must equal 1 even when the preceding adjusted p-value is smaller
+clear
+input x y z
+-1 1 2
+-1 2 3
+ 1 1 5
+ 1 2 1
+end
+wyoung z y, cmd(regress OUTCOMEVAR x) familyp(x) singlestep noresampling replace
+assert psidak[1]<1 & p[2]==1
+assert psidak[2]==1 & psidak1[2]==1
+
 * One model, four coefficients
 sysuse auto, clear
 regress mpg displacement length weight headroom
