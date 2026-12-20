@@ -164,8 +164,20 @@ program define wyoung, rclass
 			exit 109
 		}
 
-		* Subgroup option triggers stratified resampling, unless user overrides
-		if mi("`strata'") local strata_option "strata(`subgroup')"
+		* Automatic stratification by subgroup must keep clusters intact
+		if mi("`strata'") & "`resampling'"!="noresampling" {
+			if !mi("`cluster'") {
+				cap _wyoung_assert_constant `subgroup', by(`cluster')
+				if _rc==9 {
+					di as error "clusters span multiple subgroups"
+					di as error "automatic stratification by subgroup would split clusters"
+					di as error "specify {bf:strata()} explicitly"
+					exit 198
+				}
+				else if _rc error _rc
+			}
+			local strata_option "strata(`subgroup')"
+		}
 		
 		* Subgroup option not allowed with a command that contains an "if" 
 		if strpos(`"`cmd'"', " if ") {

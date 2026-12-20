@@ -44,8 +44,11 @@ help {hi:wyoung}
 {p 12 12 2}
 {cmd:subgroup(}{help varname:varname}{cmd:)} specifies an integer variable identifying subgroups. 
 If {cmd:subgroup()} is specified, {cmd:wyoung} will estimate models separately for each subgroup. 
-By default, specifying {cmd:subgroup()} will cause {cmd:wyoung} to select bootstrap/permutation 
-samples within each subgroup, unless you specify otherwise in {cmd:strata()}.
+By default, {cmd:wyoung} resamples within each subgroup.
+If clusters span multiple subgroups, this default would split clusters, so you must specify
+{cmd:strata()} explicitly when bootstrapping or permuting.
+To resample whole clusters without stratification, first run {cmd:generate byte one = 1}
+and specify {cmd:strata(one)}.
 See example 4 below.
 
 {p 12 12 2}
@@ -86,7 +89,8 @@ and calculates the Westfall-Young adjusted {it:p}-values using the complete repl
 
 {p 4 8 2}
 {cmd:cluster(}{help varlist:varlist}{cmd:)} specifies variables that identify clusters.  
-If {cmd:cluster()} is specified, the bootstrap/permutation samples are selected treating each cluster, as defined by {it:varlist}, as one unit of assignment.
+Each cluster is resampled as a unit. When {cmd:strata()} is specified, observations
+belong to the same cluster only if they share both the same stratum and the same cluster ID.
 This option is required if {it:model} includes clustered standard errors, unless {cmd:force} is specified.
 Only one variable may be specified when bootstrapping.
 See example 3 below.

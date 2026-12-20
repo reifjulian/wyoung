@@ -443,6 +443,31 @@ sysuse auto, clear
 rcof noi wyoung mpg headroom turn, cmd("regress OUTCOMEVAR displacement length") familyp(displacement) subgroup(gear_ratio) reps(100) seed(20) replace
 assert _rc==109
 
+* Clusters spanning subgroups require explicit strata only when resampling
+sysuse auto, clear
+gen id = ceil(_n/2)
+gen crossed = mod(_n,2)
+gen nested = id>18
+gen treat = mod(id,2)
+gen byte one = 1
+local model cmd(regress OUTCOMEVAR treat) familyp(treat) cluster(id)
+wyoung mpg, `model' subgroup(crossed) noresampling
+foreach method in bootstrap permutation {
+	local perm
+	if "`method'"=="permutation" local perm permute(treat)
+	local opts `model' `perm' reps(5) seed(42)
+	rcof noi wyoung mpg, `opts' subgroup(crossed)
+	assert _rc==198
+	wyoung mpg, `opts' subgroup(crossed) strata(one)
+	assert r(N_reps)==5
+
+	* With nested clusters, automatic stratification matches explicit strata
+	wyoung mpg, `opts' subgroup(nested)
+	matrix A = r(table)
+	wyoung mpg, `opts' subgroup(nested) strata(nested)
+	assert mreldif(A,r(table))==0
+}
+
 * A float or double subgroup variable is allowed if its values are integers
 sysuse auto, clear
 gen sub_float = foreign
