@@ -157,6 +157,7 @@ wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length, cluster(re
 sysuse auto, clear
 wyoung, cmd("regress mpg displacement length if foreign==0" "regress headroom displacement length if foreign==0" "regress mpg displacement length if foreign==1" "regress headroom displacement length if foreign==1" ) familyp(displacement) reps(100) seed(20) detail replace
 cf _all using "compare/examp_subgroups.dta"
+assert "`: type N'"=="long"
 
 * Same, but with compound quoted strings
 sysuse auto, clear
@@ -482,6 +483,13 @@ foreach method in bootstrap permutation {
 	wyoung mpg, `opts' subgroup(nested) strata(nested)
 	assert mreldif(A,r(table))==0
 }
+
+* Adjacent integer subgroup IDs above the float precision limit must remain distinct
+sysuse auto, clear
+gen double big = 16777216 + mod(_n,2)
+wyoung mpg, cmd(regress OUTCOMEVAR displacement) familyp(displacement) subgroup(big) noresampling replace
+assert _N==2
+assert subgroup[1]==16777216 & subgroup[2]==16777217
 
 * A float or double subgroup variable is allowed if its values are integers
 sysuse auto, clear

@@ -691,9 +691,9 @@ program define wyoung, rclass
 	qui gen double stderr = .
 	qui gen double p = .
 	qui gen familyp = ""
-	if !mi("`subgroup'") qui gen subgroup = .
+	if !mi("`subgroup'") qui gen double subgroup = .
 	if !mi(`"`controlsinteract'"') qui gen controlspec = ""
-	if !mi("`detail'") qui gen N = .
+	if !mi("`detail'") qui gen long N = .
 
 	qui forval k = 1/`K' {
 		replace model = `"`cmdline_`k''"'      if k==`k'
