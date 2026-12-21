@@ -86,9 +86,9 @@
 
 \section{Methodology}
 
-Multiple hypotheses arise when there are multiple outcomes, subgroups, or independent parameters of interest. Consider testing $K>1$ distinct null hypotheses. The family-wise error rate (FWER) is the probability of rejecting at least one true null hypothesis---commonly referred to as making a ``false discovery''---within this ``family'' of $K$ hypotheses. A procedure is said to provide \textit{strong control} of the FWER if it maintains the error rate at or below a specified level regardless of how many of the $K$ hypotheses are true. In contrast, \textit{weak control} of the FWER applies only under the assumption that all $K$ hypotheses are true, i.e., when the complete null hypothesis holds.
+Multiple hypotheses arise when there are multiple outcomes, subgroups, or independent parameters of interest. Consider testing $K>1$ distinct null hypotheses. The family-wise error rate (FWER) is the probability of rejecting at least one true null hypothesis---commonly referred to as making a ``false discovery''---within this ``family'' of $K$ hypotheses. A procedure is said to provide \textit{strong control} of the FWER if it maintains the error rate at or below a specified level regardless of which or how many of the $K$ hypotheses are true. In contrast, \textit{weak control} of the FWER applies only under the assumption that all $K$ hypotheses are true, i.e., when the complete null hypothesis holds.
 
-\textbf{wyoung} controls the FWER using the free step-down resampling method of \citet{Westfall:1993} (Algorithm 2.8, pp. 66–67). This method leverages resampling techniques, such as bootstrapping (sampling with replacement) or permutation (shuffling), to adjust the standard $p$-values obtained from model estimation. A detailed description of the algorithm is provided below.
+\textbf{wyoung} uses the free step-down resampling method of \citet{Westfall:1993} (Algorithm 2.8, pp. 66–67) to control the FWER. This method leverages resampling techniques, such as bootstrapping (sampling with replacement) or permutation (shuffling), to adjust the standard $p$-values obtained from model estimation. A detailed description of the algorithm is provided below.
 
 \subsection{Bootstrapping} \label{SS - Bootstrapping}
 The bootstrapping procedure involves the following steps:
@@ -136,13 +136,13 @@ The bootstrapping procedure involves the following steps:
     
 \end{enumerate}
 
-This resampling algorithm provides strong control of the FWER under the condition of subset pivotality, a multivariate generalization of pivotality.%
+The resampling procedure must reproduce or consistently estimate the joint null distribution of the test statistics. With valid resampling, a sufficient condition for strong control of the FWER is subset pivotality, a multivariate generalization of pivotality.%
 %
 \footnote{The sampling distribution of a pivotal statistic does not depend on the specific distribution that generated the data; the $t$-statistic is a common example. }
 %
-Subset pivotality requires that the joint distribution of any subvector of $p$-values remains unaffected by the truth or falsehood of hypotheses corresponding to $p$-values not included in the subvector. This condition is satisfied in many settings, including significance testing for coefficients in a general multivariate regression model with possibly non-normal or heteroskedastic errors \citep[][pp. 122–123]{Westfall:1993}.
+Subset pivotality requires that the joint distribution of the test statistics for any subset of true null hypotheses be the same as under the complete null hypothesis. For example, \citet[][pp. 122--123]{Westfall:1993} establish subset pivotality for tests of linear restrictions on coefficients in a general multivariate regression model, allowing for nonnormal and heteroskedastic errors, provided that the error distribution does not depend on the regression coefficients. If the resampling approximation is valid only asymptotically, the corresponding FWER guarantee is also asymptotic.
 
-If subset pivotality does not hold, the procedure provides only weak control of the FWER. In this case, the smallest adjusted $p$-value remains a valid test of the joint null hypothesis that all hypotheses are true, but the adjusted $p$-values do not support conclusions about individual hypotheses. Subset pivotality is most likely to fail when the data are resampled under the complete null hypothesis that all hypotheses are true, as is the case with permutation (Section \ref{SS - Permutation}). For example, suppose three or more groups are compared pairwise using permutation. Permuting across all groups imposes the null hypothesis that every group has the same distribution. If one group differs from the others, particularly in the variance of its outcomes, the resulting permutation distribution is incorrect for the comparison of the remaining two groups \citep[][Section 5.1]{Bretz:2011}.
+Without subset pivotality, strong control requires a separate justification \citep[see, e.g.,][]{Romano:2005}. For example, suppose three or more groups are compared pairwise using permutation. If one group has a different variance, permuting across all groups can yield an incorrect reference distribution for a comparison of two other groups with identical distributions \citep[][Section 5.1]{Bretz:2011}.
 
 It is possible for this algorithm to produce adjusted $p$-values that are smaller than unadjusted $p$-values. For instance, in the extreme case where only one bootstrap sample is used ($N = 1$ in steps 3 and 4), all adjusted $p$-values are either zero or one. Those equal to zero will, of course, be smaller than the unadjusted values. To avoid this issue, we recommend using a large number of bootstrap draws. \citet{Westfall:1993} recommend at least 10,000 bootstrap draws. If adjusted $p$-values consistently lie below the unadjusted $p$-values, even when the number of bootstraps is large, this may indicate model misspecification. For example, in simulations with clustered errors (described below), we found that adjusted $p$-values were often smaller than unadjusted values if a cluster bootstrap was not employed.
 
@@ -152,20 +152,20 @@ The permutation procedure follows the bootstrapping approach described above.%
 %
 \footnote{Thanks to Adam Sacarny for helping implement the permutation procedure.}
 %
-However, it includes one key modification in step 2(a), where a sharp null hypothesis is tested:
+The main modification is in step 2, where we permute the variables specified by the user and test each coefficient against zero.
 
 \begin{enumerate}[start=2]
-    \item Permute (shuffle) the data under the null hypothesis.
+    \item Permute (shuffle) the specified variables under the null hypothesis.
     \begin{enumerate}
-    \item Compute the shuffled estimates \{$\widehat{\beta}^\ast_{i1},\widehat{\beta}^\ast_{i2},...,\widehat{\beta}^\ast_{iK}$\}. Calculate the conventional, unadjusted $p$-values \{$p_{i1}^\ast,p^\ast_{i2},...,p^\ast_{iK}$\} for individual tests of the sharp null hypotheses \mbox{$\beta_k=0$}. The $k$ index here corresponds to the ranking computed in step 1. It will not generally be the case that $p^\ast_{i1} \leq p^\ast_{i2} \leq...\leq p^\ast_{iK}$.
+    \item Compute the shuffled estimates \{$\widehat{\beta}^\ast_{i1},\widehat{\beta}^\ast_{i2},...,\widehat{\beta}^\ast_{iK}$\}. Calculate the conventional, unadjusted $p$-values \{$p_{i1}^\ast,p^\ast_{i2},...,p^\ast_{iK}$\} for individual tests of the null hypotheses \mbox{$\beta_k=0$}. The $k$ index here corresponds to the ranking computed in step 1. It will not generally be the case that $p^\ast_{i1} \leq p^\ast_{i2} \leq...\leq p^\ast_{iK}$.
     \end{enumerate}
 \end{enumerate}
 
-Permutation breaks the link between the shuffled variable and the outcome, producing a sharp null hypothesis that assumes an exact treatment effect of zero for all observations. In \textbf{wyoung}, permuting a variable by default also severs its association with all other covariates. However, users can optionally specify that multiple variables be permuted jointly if the analysis requires preserving their relationship.
+In a randomized experiment, the sharp null hypothesis of no treatment effect implies that each observation has the same outcome under every possible assignment. A zero regression coefficient alone does not imply this sharp null, since individual effects can offset one another. For randomization inference, the permutations must reproduce the possible assignments and their probabilities under the experimental design. In observational studies, researchers must assume exchangeability under the null hypothesis, meaning that the proposed permutations leave the joint distribution of the data unchanged.
 
-As with bootstrapping, this permutation algorithm requires subset pivotality in order to provide strong control of the FWER. \citet{Westfall:1993} note that this condition must hold exactly for permutation analyses ``provided that only one test per [outcome] variable is performed'' (p. 115).
+As with bootstrapping, subset pivotality can justify strong control of the FWER when the resampling distribution is valid. In the multivariate randomization model of \citet[][p. 115]{Westfall:1993}, all reallocations of the outcome vectors to groups of fixed sizes are equally likely. Subset pivotality holds in this setting when there is one test per outcome and each test uses only its corresponding outcome.
 
-The hypothesis tests performed in steps 1 and 2(a) rely on standard normal-theory approximations rather than permutation. While permutation could theoretically be used to compute these tests, doing so would scale computational complexity with order $N^2$ rather than $N$, making the algorithm impractical for many applications. To assess whether this simplification compromises validity, we recommend comparing unadjusted $p$-values derived from permutation with those based on normal-theory approximations. Significant discrepancies between the two indicate that the adjusted $p$-values may be unreliable.
+The hypothesis tests performed in steps 1 and 2(a) use the conventional $p$-values obtained from model estimation. These $p$-values could also be computed by permutation. However, performing $N$ additional permutations for each of the $N$ permutations in step 2 would increase the number of model fits from order $N$ to order $N^2$, making this approach impractical for many applications. Following \citet[][p. 114]{Westfall:1993}, we recommend comparing unadjusted $p$-values derived from permutation with those based on normal-theory approximations. Large discrepancies do not invalidate the resampling procedure but may indicate that some hypotheses are implicitly given greater weight than others.
 
 \section{Simulations}
 We conducted simulations to evaluate the effectiveness and statistical power of the resampling algorithm described in Section \ref{SS - Bootstrapping}. Let $\mu$ be a ten-dimensional zero vector $(0,0,...,0)'$. Let $I$ be a $10 \times 10$ identity matrix. Let $\Sigma$ be a $10 \times 10$ covariance matrix where all off-diagonal elements are equal to 0.9. The data-generating process for each simulation scenario is described below:
@@ -224,7 +224,7 @@ Here each regression tests whether the mean of a centered lognormal variable is 
 
 \subsection{Clustered standard errors}\label{SS - cluster}
 
-\noindent \citet{Westfall:1993} do not discuss methods for conducting multiple inference in regression models where observations are grouped into clusters and model errors exhibit within-cluster correlation. While clustered errors do not violate subset pivotality---a condition automatically satisfied in standard linear regression models---it is important to adapt the resampling procedure in step 2 to account for clustering. Specifically, the resampling must be performed over entire clusters rather than individual observations. This adjustment can be accomplished by specifying the \textbf{cluster()} option in the \textbf{wyoung} command.
+\noindent When model errors are correlated within clusters, the bootstrap must account for this dependence. If clusters are independent, users can resample entire clusters by specifying the \textbf{cluster()} option in the \textbf{wyoung} command.
 
 To illustrate the importance of resampling over clusters, we conducted an additional set of simulations. Let $\mu$ be a ten-dimensional zero vector $(0,0,...,0)'$, and let $I$ be a $10 \times 10$ identity matrix. The data-generating process for this simulation scenario is:
 \begin{enumerate}
@@ -259,7 +259,7 @@ The fourth row of Table \ref{tab:wyoung2} shows why the resampling unit matters 
 
 \subsection{Multiple regressors}\label{SS-multiple regressors}
 
-The simulations described above address scenarios involving multiple outcomes or multiple subgroups. Another common context for multiple hypotheses testing arises when there are multiple coefficients of interest within the same model. The Westfall-Young adjustment exhibits strong control of the FWER in this setting as well \citep[][p. 134]{Westfall:1993}. 
+The simulations described above address scenarios involving multiple outcomes or multiple subgroups. Another common context for multiple hypotheses testing arises when there are multiple coefficients of interest within the same model. The subset pivotality argument for linear restrictions on coefficients applies to this setting as well \citep[][pp. 122--123]{Westfall:1993}.
 
 To assess the effectiveness of the adjustment in this setting, we conducted additional simulations. Let $\mu$ be a ten-dimensional zero vector $(0,0,...,0)'$, and let $I$ be a $10 \times 10$ identity matrix. The data-generating process for this simulation scenario is:
 
@@ -288,7 +288,7 @@ In column (1) of Table \ref{tab:wyoung3}, the unadjusted rejection rate was 64.7
 \subsection{Linear and nonlinear combinations}\label{SS-combination}
 
 
-\textbf{wyoung} enables researchers to perform multiple inference when testing hypotheses about any linear or nonlinear combination of coefficients. To evaluate its effectiveness, we conducted simulations testing both linear and nonlinear restrictions involving two regression coefficients. Let $\mu$ be a ten-dimensional zero vector $(0,0,...,0)'$. Let $I$ be a $10 \times 10$ identity matrix. The data-generating process is:
+\textbf{wyoung} enables researchers to perform multiple inference when testing hypotheses about estimable linear or nonlinear combinations of coefficients. To evaluate its effectiveness, we conducted simulations testing both linear and nonlinear restrictions involving two regression coefficients. Let $\mu$ be a ten-dimensional zero vector $(0,0,...,0)'$. Let $I$ be a $10 \times 10$ identity matrix. The data-generating process is:
 \begin{enumerate}
     \setcounter{enumi}{6}
     \item Multiple restrictions (ten outcomes)

@@ -161,12 +161,12 @@ It also computes the Bonferroni-Holm and Sidak-Holm adjusted {it:p}-values.
 {p 4 4 2}{cmd:wyoung} requires Stata version 16 or later.
 
 {p 4 4 2}The family-wise error rate (FWER) is the probability of rejecting at least one true null hypothesis---commonly referred to as making a "false discovery"---within a "family" of hypotheses. 
-A procedure is said to provide {it:strong control} of the FWER if it maintains the error rate at or below a specified level regardless of how many of the hypotheses are true. 
+A procedure is said to provide {it:strong control} of the FWER if it maintains the error rate at or below a specified level regardless of which or how many of the hypotheses are true.
 In contrast, {it:weak control} of the FWER applies only under the assumption that all hypotheses are true, i.e., when the complete null hypothesis holds.
 
-{p 4 4 2}The Westfall-Young resampling algorithm provides strong control of the FWER under the condition of subset pivotality, a multivariate generalization of pivotality.
-Subset pivotality requires that the joint distribution of any subvector of {it:p}-values remains unaffected by the truth or falsehood of hypotheses corresponding to {it:p}-values not included in the subvector. 
-This condition is satisfied in many settings, including significance testing for coefficients in a general multivariate regression model with possibly non-normal or heteroskedastic errors.
+{p 4 4 2}With valid resampling, the Westfall-Young algorithm provides strong control of the FWER under the condition of subset pivotality, a multivariate generalization of pivotality.
+Subset pivotality requires that the joint distribution of the {it:p}-values for any subset of true null hypotheses be unaffected by whether the remaining hypotheses are true or false.
+This condition is satisfied in many settings, including tests of linear restrictions on coefficients in a general multivariate regression model with possibly non-normal or heteroskedastic errors, provided that the error distribution does not depend on the regression coefficients.
 
 
 {title:Methods and formulas}
@@ -260,7 +260,7 @@ and {cmd:vce(cluster boot_id)} in the model, keeping {cmd:id} for other uses.
 {col 8}Syntax 2 (identical output):
 {col 8}{cmd:. {stata wyoung, cmd("regress mpg displacement headroom" "regress rep78 displacement headroom" "regress mpg displacement turn"  "regress rep78 displacement turn") familyp(displacement) reps(100) seed(20)}}
 
-{p 4 4 2}9. Perform the Westfall-Young adjustment using permutation with a stratified random sample (3 hypotheses).
+{p 4 4 2}9. Perform the Westfall-Young adjustment using permutation within strata (3 hypotheses).
 
 {col 8}{cmd:. {stata sysuse auto, clear}}
 
