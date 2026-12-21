@@ -33,15 +33,16 @@
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage[dvipsnames]{xcolor}
-\usepackage[colorlinks=true,citecolor=blue,linkcolor=red,urlcolor=Maroon,breaklinks=true]{hyperref}
 \usepackage{url}
 \usepackage{setspace}
 %Setting exact margins: 1 inch on all sides
 \usepackage[margin=1in]{geometry}
 
 \usepackage{enumitem}
+\usepackage[colorlinks=true,citecolor=blue,linkcolor=red,urlcolor=Maroon,breaklinks=true]{hyperref}
 
 \begin{document}
+\pagenumbering{roman}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % (1) Cover page
@@ -65,7 +66,7 @@
 
 \noindent After installation, type \textbf{help wyoung} at the Stata prompt to view examples and learn the syntax. Companion Stata code for the simulations described below is available on GitHub:
 
-\noindent \url{https://reifjulian.github.io/wyoung/documentation/simulations/wyoung_simulations.do}
+\noindent {\small\url{https://reifjulian.github.io/wyoung/documentation/simulations/wyoung_simulations.do}}
 \\
 
 \noindent \textbf{wyoung} was originally developed for use in the \href{https://www.nber.org/workplacewellness}{Illinois Workplace Wellness Study}. Please cite the command as \citet*{Jones2019}:
@@ -82,7 +83,7 @@
 \setcounter{table}{0}
 \setcounter{figure}{0}
 \setcounter{footnote}{0}
-\setcounter{page}{1}
+\pagenumbering{arabic}
 
 \section{Methodology}
 
@@ -118,7 +119,7 @@ The bootstrapping procedure involves the following steps:
     
     \item Repeat step 2 $N$ times. For each bootstrap sample $i$ and hypothesis $k$, define the indicator $COUNT_{ik}=1$ if $q^\ast_{ik} \leq p_{k}$ and 0 otherwise.%
     %
-    \footnote{To compute ``single-step'' $p$-values instead of ``step-down'' $p$-values, define the indicator $COUNT_{ik}=1$ if $\min \{p^\ast_{i1},p^\ast_{i2},...,p^\ast_{iK}\} \leq p_k$ and 0 otherwise. Resampling-based single-step methods often control family-wise type III (sign) error rates. Whether their step-down counterparts also control type III error rates is unknown \citep[][p. 51]{Westfall:1993}.}
+    \footnote{To compute ``single-step'' $p$-values instead of ``step-down'' $p$-values, define the indicator $COUNT_{ik}=1$ if $\min \{p^\ast_{i1},p^\ast_{i2},...,p^\ast_{iK}\} \leq p_k$ and 0 otherwise. Resampling-based single-step methods often control family-wise type III (sign) error rates. \citet[][p. 51]{Westfall:1993} leave open whether their step-down counterparts also control type III error rates.}
     %
     
     \item For each hypothesis $k=1,2,...,K$, calculate the fraction of successive minima that were less than or equal to the original $p$-value: 
@@ -168,7 +169,7 @@ As with bootstrapping, subset pivotality can justify strong control of the FWER 
 The hypothesis tests performed in steps 1 and 2(a) use the conventional $p$-values obtained from model estimation. These $p$-values could also be computed by permutation. However, performing $N$ additional permutations for each of the $N$ permutations in step 2 would increase the number of model fits from order $N$ to order $N^2$, making this approach impractical for many applications. Following \citet[][p. 114]{Westfall:1993}, we recommend comparing unadjusted $p$-values derived from permutation with those based on normal-theory approximations. Large discrepancies do not invalidate the resampling procedure but may indicate that some hypotheses are implicitly given greater weight than others.
 
 \section{Simulations}
-We conducted simulations to evaluate the effectiveness and statistical power of the resampling algorithm described in Section \ref{SS - Bootstrapping}. Let $\mu$ be a ten-dimensional zero vector $(0,0,...,0)'$. Let $I$ be a $10 \times 10$ identity matrix. Let $\Sigma$ be a $10 \times 10$ covariance matrix where all off-diagonal elements are equal to 0.9. The data-generating process for each simulation scenario is described below:
+We conducted simulations to evaluate the effectiveness and statistical power of the resampling algorithm described in Section \ref{SS - Bootstrapping}. Let $\mu$ be a ten-dimensional zero vector $(0,0,...,0)'$. Let $I$ be a $10 \times 10$ identity matrix. Let $\Sigma$ be a $10 \times 10$ covariance matrix with diagonal elements equal to 1 and off-diagonal elements equal to 0.9. The data-generating process for each simulation scenario is described below:
 
 \begin{enumerate}
     \item Normal i.i.d. errors (ten outcomes)
@@ -199,11 +200,10 @@ We conducted simulations to evaluate the effectiveness and statistical power of 
     
 \end{enumerate}
 We simulated 2,000 datasets for each of these four data-generating processes. In each of these 2,000 simulations, we estimated a series of 10 regressions:
-\begin{equation}
-Y_{k}=\alpha+ \beta_k X+\varepsilon _{k}, \quad k=1,...,10
-\label{eqn:simulation}\nonumber.
-\end{equation}
-The sample size for each regression was 100. The regressor $X\sim \mathcal{N}(0,1)$ in scenarios 1, 2, and 3. In scenario 4, the regressor is just a constant equal to one ($\alpha$ is omitted). There are ten null hypotheses that correspond to these ten regressions: $\beta_k=0, k=1,...,10$. These ten null hypotheses are all true in scenarios 1, 2, and 4; the hypotheses are all false in scenario 3 (correlated errors).
+\begin{equation*}
+Y_{k}=\alpha_k+ \beta_k X+\varepsilon _{k}, \quad k=1,...,10.
+\end{equation*}
+The sample size for each regression was 100. The index $k$ denotes the subgroup in scenario 2 and the outcome in the other scenarios. The regressor $X\sim \mathcal{N}(0,1)$ is independent of $e$ in scenarios 1, 2, and 3. In scenario 4, the regressor is just a constant equal to one ($\alpha_k$ is omitted). There are ten null hypotheses that correspond to these ten regressions: $\beta_k=0, k=1,...,10$. These ten null hypotheses are all true in scenarios 1, 2, and 4; the hypotheses are all false in scenario 3 (correlated errors).
 
 Table \ref{tab:wyoung1} compares the effectiveness of the Westfall-Young resampling algorithm to other well-known multiple inference adjustment methods.%
 %
@@ -243,11 +243,10 @@ To illustrate the importance of resampling over clusters, we conducted an additi
 \end{enumerate}
 
 We again simulated 2,000 datasets. In each simulation, we estimated the following ten regressions:
-\begin{equation}
-Y_{kit}=\alpha+ \beta_k D_{it}+\varepsilon _{kit}, \quad k=1,...,10
-\label{eqn:simulation2}\nonumber,
-\end{equation}
-where the dummy variable $D_{it}=1\{t>START_i\}$ and $START_i$ is a Poisson random variable with mean equal to five. These regressions were estimated under two different assumptions about the standard errors (homoskedastic or clustered) and with and without a bootstrap cluster. The results are presented in Table \ref{tab:wyoung2}.
+\begin{equation*}
+Y_{kit}=\alpha_k+ \beta_k D_{it}+\varepsilon _{kit}, \quad k=1,...,10,
+\end{equation*}
+where the dummy variable $D_{it}=1\{t>START_i\}$ and $START_i$ is a Poisson random variable with mean equal to five. These regressions were estimated under two different assumptions about the standard errors (homoskedastic or clustered) and with and without a cluster bootstrap. The results are presented in Table \ref{tab:wyoung2}.
 
 Comparing column (2) to column (1) in the first row of Table \ref{tab:wyoung2}, we observe that clustering the standard errors results in a smaller FWER relative to assuming homoskedasticity. However, the rejection rate for the unadjusted value in column (2) still significantly exceeds 5 percent, as it does not account for the number of hypotheses being tested.%
 %
@@ -277,10 +276,9 @@ To assess the effectiveness of the adjustment in this setting, we conducted addi
 \end{enumerate}
 
 We simulated 2,000 datasets using this data-generating process. In each simulation, we estimated a series of 10 regressions:
-\begin{equation}
-Y_{k}=\alpha+ \beta_{k1} D_{1}+ \beta_{k2} D_{2}+\varepsilon _{k}, \quad k=1,...,10
-\label{eqn:simulation3}\nonumber.
-\end{equation}
+\begin{equation*}
+Y_{k}=\alpha_k+ \beta_{k1} D_{1}+ \beta_{k2} D_{2}+\varepsilon _{k}, \quad k=1,...,10.
+\end{equation*}
 The sample size for each regression was 100. Across the 10 regressions, we tested 20 null hypotheses: $\beta_{k1}=0$ and $\beta_{k2}=0$. All null hypotheses are true by construction. 
 
 In column (1) of Table \ref{tab:wyoung3}, the unadjusted rejection rate was 64.75 percent. The estimated FWER ranged from 4.65 to 5.00 percent across the three adjustment methods.
@@ -303,10 +301,9 @@ In column (1) of Table \ref{tab:wyoung3}, the unadjusted rejection rate was 64.7
 \end{enumerate}
 
 We simulated 2,000 datasets using this data-generating process. In each simulation, we estimated a series of 10 regressions:
-\begin{equation}
-Y_{k}=\alpha+ \beta_{k1} X_{1}+ \beta_{k2} X_{2}+\varepsilon _{k}, \quad k=1,...,10
-\nonumber.
-\end{equation}
+\begin{equation*}
+Y_{k}=\alpha_k+ \beta_{k1} X_{1}+ \beta_{k2} X_{2}+\varepsilon _{k}, \quad k=1,...,10.
+\end{equation*}
 The sample size for each regression was 100. We separately tested the following two sets of 10 null hypotheses: (1) the linear restriction $ \beta_{k1} - 4\beta_{k2} = 0$; and (2) the nonlinear restriction $ \beta_{k1} \beta_{k2} - 1 = 0$. Both these null hypotheses are true by construction. 
 
 In columns (2) and (3) of Table \ref{tab:wyoung3}, the unadjusted rejection rates were 40.0 and 43.2 percent, respectively. For the linear restriction, the estimated FWER ranged from 4.25 to 4.65 percent across the three adjustment methods. For the nonlinear restriction, it was 6.10 percent for Bonferroni-Holm, 6.35 percent for Sidak-Holm, and 4.70 percent for Westfall-Young.
