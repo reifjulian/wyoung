@@ -209,13 +209,17 @@ Table \ref{tab:wyoung1} compares the effectiveness of the Westfall-Young resampl
 %
 \footnote{The Bonferroni-Holm and Sidak-Holm (step-down) $p$-values are calculated as follows. Sort the $K$ unadjusted $p$-values so that $p_1 \leq p_2 \leq...\leq p_K$.  The Bonferroni-Holm adjusted $p$-values are calculated as $\{p_1 K,\max[p_1 K,p_2 (K-1)],\ldots, \max[p_1 K, p_2 (K-1), \ldots,p_K]\}$.  The Sidak-Holm adjusted $p$-values are calculated as $\{1-(1-p_1)^K, \max[1-(1-p_1)^K,1-(1-p_2)^{(K-1)}],\ldots, \max[1-(1-p_1)^K,1-(1-p_2)^{(K-1)},\ldots,p_K]\}$. If the calculation yields a value larger than one, then the adjusted $p$-value is set equal to one.} 
 %
-Each column in the table reports how often at least one null hypothesis was rejected using each adjustment method. When outcomes are independent and normally distributed, the probability that at least one of the ten hypotheses is statistically significant is equal to $1-(1-0.05)^{10}=0.401$. This calculation is broadly consistent with the simulation: the first row of column (1) reports that at least one of the ten hypotheses was rejected at $\alpha=0.05$ in 37.0 percent of the 2,000 simulations when no adjustment was performed. By contrast, the Bonferroni-Holm, Sidak-Holm, and Westfall-Young adjustments reject at least one null hypothesis only about 4 percent of the time, thus achieving a FWER of less than 5 percent. 
+Each column reports the proportion of 2,000 simulations in which at least one hypothesis was rejected. We reject when the relevant $p$-value is strictly below 0.05. For a true rejection probability of 5 percent, the Monte Carlo standard error of the estimated rate is about 0.49 percentage points.
 
-In column (2), the ten hypotheses arise from examining multiple subgroups rather than multiple outcome variables. Failing to adjust the $p$-values again results in a high rejection rate of about 40 percent. The Bonferroni-Holm, Sidak-Holm, and Westfall-Young adjustment methods, however, all achieve rejection rates between 5 and 6 percent. 
+In column (1), the probability of at least one rejection among ten independent tests without adjustment is $1-(1-0.05)^{10}=0.4013$. The observed rate was 37.0 percent, about 2.9 Monte Carlo standard errors below this benchmark. The estimated FWER ranged from 4.05 to 4.30 percent across the three adjustment methods.
 
-A key limitation of the Sidak-Holm adjustment is its reliance on independence among outcomes; moreover, both Bonferroni-Holm and Sidak-Holm can be overly conservative, resulting in a loss of power, when outcomes are correlated. This loss of power is evident in column (3), which reports rejection rates for a scenario where the ten null hypotheses are all false. Under these conditions, the Bonferroni-Holm and Sidak-Holm methods reject at least one hypothesis in only about 35 percent of simulations. By contrast, the Westfall-Young resampling algorithm, which accounts for correlations among outcomes, achieves a rejection rate in excess of 50 percent, demonstrating its superior performance in this context.
+In column (2), we test the same outcome in ten subgroups. The unadjusted rejection rate was 40.9 percent. The estimated FWER was 5.6 percent for both Bonferroni-Holm and Sidak-Holm and 5.0 percent for Westfall-Young.
 
-Although traditional adjustment methods such as Bonferroni-Holm and Sidak-Holm are generally thought to be conservative, \citet{Westfall:1993} emphasize that these traditional methods can actually over-reject when the data-generating process is nonnormal. Column (4) illustrates this issue: the resampling method of Westfall-Young achieves a FWER below 5 percent, whereas the Bonferroni-Holm and Sidak-Holm methods incorrectly reject at least one null hypothesis in more than 20 percent of simulations, far exceeding the target threshold of 5 percent.
+In column (3), the outcomes are correlated and all ten null hypotheses are false. The rejection rate therefore measures the power to detect at least one effect. Bonferroni-Holm and Sidak-Holm detected at least one effect in about 35 percent of simulations. Westfall-Young, which accounts for the correlation among outcomes, did so in 53.1 percent.
+
+Column (4) illustrates how poorly calibrated individual tests can lead to over-rejection. Bonferroni-Holm controls the FWER under arbitrary dependence when the individual null $p$-values are valid. Sidak-Holm requires additional conditions on dependence. Independence suffices, but zero correlation alone does not.
+
+Here each regression tests whether the mean of a centered lognormal variable is zero. Because the distribution is right-skewed, samples that contain few large observations can have both a low mean and a small standard error. With 100 observations, the $t$ reference distribution understates the probability of large negative values of the test statistic. Of the 20,000 unadjusted $p$-values, 513 (2.565 percent) fell below the first Bonferroni-Holm cutoff of $0.05/10=0.005$. All 513 came from negative sample means. The estimated FWER was 23.3 percent for Bonferroni-Holm, 23.6 percent for Sidak-Holm, and 4.25 percent for Westfall-Young.
 
 
 \subsection{Clustered standard errors}\label{SS - cluster}
@@ -249,9 +253,9 @@ Comparing column (2) to column (1) in the first row of Table \ref{tab:wyoung2}, 
 %
 \footnote{The unadjusted, Bonferroni-Holm, and Sidak-Holm values do not vary across columns (2) and (3) because these two columns differ only in their bootstrapping methodology, which affects only the Westfall-Young correction.}
 
-The second and third rows of Table \ref{tab:wyoung2} show that the Bonferroni-Holm and Sidak-Holm corrections achieve an FWER of less than 5 percent when the standard errors are clustered. This result is expected, as the outcome variables in this simulation are independent.
+With clustered standard errors, the estimated FWER was 4.85 percent for Bonferroni-Holm and 4.95 percent for Sidak-Holm (columns (2) and (3) of Table \ref{tab:wyoung2}).
 
-The fourth row of Table \ref{tab:wyoung2} highlights the importance of properly accounting for clustered standard errors when implementing the Westfall-Young correction. Column (2) shows that (erroneously) employing a simple bootstrap that resamples over individual observations, rather than clusters, causes the Westfall-Young correction to perform worse than the unadjusted specification. However, column (3) shows that employing a cluster bootstrap restores the Westfall-Young correction's ability to control the FWER at 5 percent.
+The fourth row of Table \ref{tab:wyoung2} shows why the resampling unit matters even when the standard errors are clustered. Resampling individual observations breaks the dependence within panels. In column (2), Westfall-Young rejected at least one hypothesis in 50.9 percent of simulations, compared with 40.85 percent without adjustment. Resampling whole panels in column (3) reduced the Westfall-Young rejection rate to 4.75 percent.
 
 \subsection{Multiple regressors}\label{SS-multiple regressors}
 
@@ -279,7 +283,7 @@ Y_{k}=\alpha+ \beta_{k1} D_{1}+ \beta_{k2} D_{2}+\varepsilon _{k}, \quad k=1,...
 \end{equation}
 The sample size for each regression was 100. Across the 10 regressions, we tested 20 null hypotheses: $\beta_{k1}=0$ and $\beta_{k2}=0$. All null hypotheses are true by construction. 
 
-Column (1) of Table \ref{tab:wyoung3} shows that without any adjustment, the rejection rate exceeds 60 percent. However, applying a multiple-testing adjustment reduces the rejection rate to approximately 5 percent, successfully controlling the FWER at the target threshold of 5 percent.
+In column (1) of Table \ref{tab:wyoung3}, the unadjusted rejection rate was 64.75 percent. The estimated FWER ranged from 4.65 to 5.00 percent across the three adjustment methods.
 
 \subsection{Linear and nonlinear combinations}\label{SS-combination}
 
@@ -305,7 +309,7 @@ Y_{k}=\alpha+ \beta_{k1} X_{1}+ \beta_{k2} X_{2}+\varepsilon _{k}, \quad k=1,...
 \end{equation}
 The sample size for each regression was 100. We separately tested the following two sets of 10 null hypotheses: (1) the linear restriction $ \beta_{k1} - 4\beta_{k2} = 0$; and (2) the nonlinear restriction $ \beta_{k1} \beta_{k2} - 1 = 0$. Both these null hypotheses are true by construction. 
 
-The results, reported in Columns (2) and (3) of Table \ref{tab:wyoung3}, show that rejection rates are 40 percent or higher when no adjustment is applied. For the linear restriction, all three adjustment methods achieve rejection rates between 4 and 5 percent. For the nonlinear restriction, the Bonferroni-Holm and Sidak-Holm methods reject at least one null hypothesis in about 6 percent of simulations, slightly above the target threshold, whereas the Westfall-Young correction achieves a rejection rate below 5 percent.
+In columns (2) and (3) of Table \ref{tab:wyoung3}, the unadjusted rejection rates were 40.0 and 43.2 percent, respectively. For the linear restriction, the estimated FWER ranged from 4.25 to 4.65 percent across the three adjustment methods. For the nonlinear restriction, it was 6.10 percent for Bonferroni-Holm, 6.35 percent for Sidak-Holm, and 4.70 percent for Westfall-Young.
 
 \subsection{Permutation}
 
@@ -320,9 +324,9 @@ The simulations described above employed the bootstrapping algorithm outlined in
     $Y=e$
 \end{enumerate}
 %
-We analyze two distinct treatment assignment processes. The first is simple random assignment at the individual level, where each individual has an equal probability of 0.5 of being assigned to the treatment group. The second is stratified random assignment, in which the population is divided into 10 equally sized strata, and treatment is randomly assigned within each stratum.
+We consider two ways of assigning treatment to individuals. Under simple random assignment, each individual independently receives treatment with probability 0.5. Under stratified random assignment, we divide the sample into ten strata of ten individuals each and randomly select five individuals in each stratum for treatment.
 
-Next, we consider clustered random assignment, governed by the following data-generating process:
+For clustered random assignment, we generate the outcomes as follows.
 
 \begin{enumerate}
     \setcounter{enumi}{8}
@@ -341,7 +345,11 @@ Next, we consider clustered random assignment, governed by the following data-ge
 %
 Treatment is assigned at the cluster level using simple random assignment, with a 50 percent probability of being assigned to the treatment group.
 
-Table \ref{tab:wyoung4} reports rejection rates for all three scenarios. Without any adjustment, the rejection rates are about 40 percent. Both the Bonferroni-Holm and Sidak-Holm methods effectively control the FWER, with rejection rates between 4 and 5 percent, as expected in this setting where outcomes are uncorrelated. The Westfall-Young correction achieves rejection rates between 4 and 6 percent when using bootstrapping and slightly tighter control, with rates between 4 and 5 percent, when using permutation. These results suggest that the choice between the two methods does not substantially affect performance in this setting.
+Table \ref{tab:wyoung4} reports rejection rates for all three designs. Without adjustment, the rejection rates were about 40 percent. The estimated FWER ranged from 3.65 to 5.15 percent for Bonferroni-Holm and from 3.75 to 5.25 percent for Sidak-Holm.
+
+The largest difference between the two Westfall-Young procedures arose under stratified assignment (column (2)). Each permutation assigned treatment to exactly five individuals per stratum. The bootstrap resampled individuals within strata, allowing the number treated to vary. The bootstrap rejected at least one hypothesis in 5.8 percent of simulations and permutation did so in 4.0 percent. Of the 2,000 simulated datasets, 37 yielded a rejection only with the bootstrap and one only with permutation. The difference was 1.8 percentage points, with a paired Monte Carlo standard error of 0.31 percentage points.
+
+The differences were smaller and went in the opposite direction under individual and clustered random assignment. Under individual assignment, the rejection rates were 4.65 percent for the bootstrap and 5.20 percent for permutation. Under clustered assignment, the corresponding rates were 4.55 and 5.00 percent.
 
 
 \begingroup
