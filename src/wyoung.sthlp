@@ -15,6 +15,7 @@ help {hi:wyoung}
 {cmd:controlsinteract(}"{help varlist:varlist1}" ["{help varlist:varlist2}" ...]{cmd:)}
 {cmdab:r:eps(}{it:#}{cmd:)} {cmd:seed(}{it:#}{cmd:)} 
 {cmd:permute(}{help varlist:varlist}{cmd:)} {cmdab:permutep:rogram(}{it:pgmname [, options]}{cmd:)}
+{cmdab:postres:ample(}{it:command}{cmd:)}
 {cmd:strata(}{help varlist:varlist}{cmd:)} {cmd:cluster(}{help varlist:varlist}{cmd:)}
 {cmd:force} {cmdab:single:step} {cmd:detail} {cmd:noresampling} {cmd:familypexp} {cmd:replace}]
 
@@ -23,6 +24,7 @@ help {hi:wyoung}
 {p 8 14 2}{cmd:wyoung}, {cmd:cmd("}{it:model1}{cmd:"} [{cmd:"}{it:model2}{cmd:"} ...]{cmd:)} {cmd:familyp("}{it:varname1}{cmd:"} [{cmd:"}{it:varname2}{cmd:"} ...]{cmd:)}
 [{cmdab:r:eps(}{it:#}{cmd:)} {cmd:seed(}{it:#}{cmd:)} 
 {cmd:permute(}{help varlist:varlist}{cmd:)} {cmdab:permutep:rogram(}{it:pgmname [, options]}{cmd:)}
+{cmdab:postres:ample(}{it:command}{cmd:)}
 {cmd:strata(}{help varlist:varlist}{cmd:)} {cmd:cluster(}{help varlist:varlist}{cmd:)} 
 {cmd:force} {cmdab:single:step} {cmd:detail} {cmd:noresampling} {cmd:familypexp} {cmd:replace}]
 
@@ -113,6 +115,13 @@ Specify your command and your custom option with the code {cmd:permuteprogram(my
 In your program, parse the inputs using the {help syntax:syntax} command:
 
 {p 12 12 2} {cmd:. syntax varlist [, strata(varlist) cluster(varlist) option1(string)]}
+
+{p 4 8 2}
+{cmdab:postres:ample(}{it:command}{cmd:)} instructs {cmd:wyoung} to run {it:command} after
+each bootstrap draw or permutation and before estimating the models.
+If your data are {cmd:xtset id t} and your model includes lag operators, specify
+{cmd:postresample(sort id t)} to restore the panel and time order after each resample.
+This option cannot be combined with {cmd:noresampling}.
 
 {p 4 8 2}
 {cmd:force} issues a warning instead of an error when a model uses clustered standard errors

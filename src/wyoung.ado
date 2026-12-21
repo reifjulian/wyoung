@@ -26,7 +26,7 @@ program define wyoung, rclass
 	version 16
 
 	* Syntax 1: one model with multiple outcomes (and possibly multiple controls and subgroups)
-	syntax [varlist(default=none)], cmd(string) familyp(string) [Reps(numlist int max=1 >0) BOOTstraps(numlist int max=1 >0) weights(varlist) noRESAMPling seed(numlist max=1) strata(varlist) cluster(varlist) subgroup(varname numeric) controls(string asis) controlsinteract(string asis) force detail SINGLEstep familypexp permute(varlist) PERMUTEProgram(string) replace]
+	syntax [varlist(default=none)], cmd(string) familyp(string) [Reps(numlist int max=1 >0) BOOTstraps(numlist int max=1 >0) weights(varlist) noRESAMPling seed(numlist max=1) strata(varlist) cluster(varlist) subgroup(varname numeric) controls(string asis) controlsinteract(string asis) force detail SINGLEstep familypexp permute(varlist) PERMUTEProgram(string) POSTRESample(string) replace]
 
 	local outcome_vars "`varlist'"
 	
@@ -156,6 +156,11 @@ program define wyoung, rclass
 		}
 	}
 	else local permutecmd _wyoung_shuffle
+
+	if `"`postresample'"'!="" & "`resampling'"=="noresampling" {
+		di as error "cannot specify both postresample() and noresampling"
+		exit 198
+	}
 
 	* Detail options
 	if "`detail'"!="" & "`resampling'"=="noresampling" {
@@ -579,6 +584,16 @@ program define wyoung, rclass
 					ren `id_cluster' `cluster'
 				}				
             }
+
+			* Prepare the resampled data once for all models
+			if `"`postresample'"'!="" {
+				cap `postresample'
+				if _rc {
+					local rc = _rc
+					noi di as error `"postresample() failed in replication `i': `postresample'"'
+					exit `rc'
+				}
+			}
 
 			* Calculate pstar for each model, using test or testnl
 			local cmdline_prev ""

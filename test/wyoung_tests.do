@@ -800,6 +800,55 @@ wyoung mpg headroom turn, cmd(regress OUTCOMEVAR foreign length) familyp(foreign
 cf _all using "compare/permute1.dta"
 
 
+* postresample() restores the panel sort order after assigning bootstrap IDs
+clear
+set seed 42
+set obs 200
+gen id = ceil(_n/10)
+gen t = mod(_n-1,10)+1
+gen x = rnormal()
+gen y = rnormal()
+xtset id t
+gen double lagx = L.x
+wyoung y, cmd(regress OUTCOMEVAR L.x) familyp(L.x) cluster(id) reps(10) seed(20) postresample(sort id t)
+matrix A = r(table)
+wyoung y, cmd(regress OUTCOMEVAR lagx) familyp(lagx) cluster(id) reps(10) seed(20)
+assert mreldif(A,r(table))==0
+
+* Run once per draw, after either shuffle and before fitting either model
+cap program drop update_interaction
+program define update_interaction
+	syntax namelist(min=1 max=1), label(string)
+	assert "`label'"=="two models"
+	count if product!=foreign*length
+	assert r(N)>0
+	scalar `namelist' = `namelist' + 1
+	replace product = foreign*length
+end
+sysuse auto, clear
+gen double product = foreign*length
+tempname calls
+foreach method in default custom {
+	local shuffle
+	if "`method'"=="custom" local shuffle permuteprogram(myshuffle)
+	local opts permute(foreign) reps(10) seed(20) `shuffle'
+	scalar `calls' = 0
+	wyoung, cmd("regress mpg foreign length product" "regress turn foreign length product") familyp(foreign) `opts' postres(update_interaction `calls', label("two models"))
+	matrix A = r(table)
+	assert `calls'==10
+	assert product==foreign*length
+	wyoung mpg turn, cmd(regress OUTCOMEVAR foreign length c.foreign#c.length) familyp(foreign) `opts'
+	matrix B = r(table)
+	assert A[1,"pwyoung"]==B[1,"pwyoung"] & A[2,"pwyoung"]==B[2,"pwyoung"]
+}
+
+* A failed command aborts with its original return code and restores the data
+rcof noi wyoung mpg, cmd(regress OUTCOMEVAR length) familyp(length) reps(5) postresample(confirm variable absent_var)
+assert _rc==111
+assert _N==74
+rcof noi wyoung mpg, cmd(regress OUTCOMEVAR length) familyp(length) noresampling postresample(sort length)
+assert _rc==198
+
 * Non-existant program produces error
 sysuse auto, clear
 rcof noi wyoung mpg headroom turn, cmd(regress OUTCOMEVAR foreign length) familyp(foreign) reps(100) seed(20) permute(foreign) permuteprogram(myshuffle2) replace
