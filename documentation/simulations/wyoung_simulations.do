@@ -103,9 +103,24 @@ foreach scen of local scenarios {
 		append using "`outdir'/batches/simulation_`scen'_`first'_`last'.dta"
 	}
 	
-	* Confirm that all simulations are present
-	qui tab sim
-	assert r(r)==`NSIM'
+	* Require every simulation, specification and hypothesis exactly once
+	local K = cond("`scen'"=="multiplefamilyp",20,10)
+	local specs = cond("`scen'"=="cluster",3,1)
+	assert _N==`NSIM'*`specs'*`K'
+	assert inrange(sim,1,`NSIM') & sim==int(sim)
+	assert inrange(k,1,`K') & k==int(k)
+	if "`scen'"=="cluster" {
+		assert inlist(vce+"_"+bootstrap,"iid_standard","cluster_standard","cluster_cluster")
+		isid sim vce bootstrap k
+	}
+	else isid sim k
+
+	* Check the requested settings and the number of draws accounted for by each method
+	assert NOBS==`NOBS' & NBOOT==`NBOOT'
+	assert inrange(N_reps,1,NBOOT) & N_misreps>=0 & N_reps+N_misreps==NBOOT
+	if inlist("`scen'","permute","permutestrata","permutecluster") {
+		assert inrange(N_reps_permute,1,NBOOT) & N_misreps_permute>=0 & N_reps_permute+N_misreps_permute==NBOOT
+	}
 	
 	gen NSIM = `NSIM'
 	order NSIM, after(NOBS)
@@ -115,9 +130,31 @@ foreach scen of local scenarios {
 }
 
 
-* Numbers of simulations and of bootstraps/permutations, formatted for the table notes
+* Settings formatted for the table notes
 local NSIM_txt  = strtrim("`: di %12.0fc `NSIM''")
 local NBOOT_txt = strtrim("`: di %12.0fc `NBOOT''")
+local NOBS_txt  = strtrim("`: di %12.0fc `NOBS''")
+local total_txt = strtrim("`: di %12.0fc 10*`NOBS''")
+
+* Calculate family-wise rejection proportions for all four tables
+program define _wyoung_rates
+	syntax varlist, nsim(integer)
+
+	foreach v of local varlist {
+		assert inrange(`v',0,1)
+		gen double `v'_05 = `v'<.05
+	}
+	* Count simulations with at least one rejection in the family
+	collapse (max) *_05, by(sim scenario) fast
+	bysort scenario (sim): assert _N==`nsim' & sim==_n
+	collapse (sum) *_05, by(scenario) fast
+
+	* Round counts to the nearest thousandth of the simulations, with ties rounded up
+	foreach v of varlist *_05 {
+		replace `v' = floor(1000*`v'/`nsim' + .5)/1000
+	}
+	list
+end
 
 ***********************************
 * Calculate family-wise error rates for Table 1
@@ -136,18 +173,7 @@ replace scenario = "simulation_correlated" if mi(scenario)
 append using "`outdir'/simulation_subgroup.dta"
 replace scenario = "subgroup" if mi(scenario)
 
-* Flag hypotheses that are rejected at alpha = 0.05
-foreach v in p pwyoung psidak pbonf {
-	assert inrange(`v',0,1)
-	gen `v'_05 = `v'<.05
-}
-
-* Family-wise error rate: probability of rejecting 1 (or more) hypotheses out of this family of 10 hypotheses
-collapse (max) *_*, by(sim scenario) fast
-
-* Calculate what proportion of the time this happens
-collapse (mean) *_*, by(scenario) fast
-list
+_wyoung_rates p pwyoung psidak pbonf, nsim(`NSIM')
 
 ***
 * Format and output LaTeX
@@ -181,10 +207,10 @@ replace var = "Hypotheses are true" if _n==_N
 
 foreach v of varlist normal-lognormal {
 	replace `v' = 10  if var=="Num. hypotheses"
-	replace `v' = 100 if var=="Num. observations"
+	replace `v' = `NOBS' if var=="Num. observations"
 	
 	tostring `v', replace force format(%12.3fc)
-	replace `v' = subinstr(`v',".000","",1)
+	replace `v' = subinstr(`v',".000","",1) if inlist(var,"Num. observations","Num. hypotheses")
 	
 	if "`v'"!="simulation_correlated" replace `v' = "Y" if var=="Hypotheses are true"
 	else                              replace `v' = "N" if var=="Hypotheses are true"
@@ -196,7 +222,7 @@ label var subgroup "Multiple subgroups"
 label var lognormal "Lognormal errors"
 label var simulation_correlated "Correlated errors"
 
-local fn "Notes: Table reports the proportion of `NSIM_txt' simulations where at least one null hypothesis in a family of 10 hypotheses was rejected. In the simulations reported in columns (1), (2), and (4), all hypotheses are true, so lower rejection rates indicate better performance. In contrast, for the simulation reported in column (3), all hypotheses are false, so higher rejection rates indicate better performance. The Westfall-Young adjustment is applied using `NBOOT_txt' bootstraps."
+local fn "Notes: The table reports the proportion of `NSIM_txt' simulations with at least one rejection using the strict rule \(p < 0.05\). In columns (1), (2), and (4), all null hypotheses are true, so the proportions estimate the family-wise error rate at a nominal level of 0.05. In column (3), all null hypotheses are false, so the proportion estimates the power to detect at least one effect. Column (2) uses `NOBS_txt' observations per regression and `total_txt' observations in total. The Westfall-Young adjustment is applied using `NBOOT_txt' bootstraps."
 texsave using "`tbldir'/wyoung1.tex", hlines(-3) autonumber nofix marker("tab:wyoung1") title("Family-wise rejection proportions at \(\alpha = 0.05\)") footnote("`fn'") varlabels replace
 
 
@@ -207,18 +233,7 @@ texsave using "`tbldir'/wyoung1.tex", hlines(-3) autonumber nofix marker("tab:wy
 use "`outdir'/simulation_cluster.dta", clear
 gen scenario = "v_" + vce + "_b_" + bootstrap
 
-* Flag hypotheses that are rejected at alpha = 0.05
-foreach v in p pwyoung psidak pbonf {
-	assert inrange(`v',0,1)
-	gen `v'_05 = `v'<.05
-}
-
-* Family-wise error rate: probability of rejecting 1 (or more) hypotheses out of this family of 10 hypotheses
-collapse (max) *_*, by(sim scenario) fast
-
-* Calculate what proportion of the time this happens
-collapse (mean) *_*, by(scenario) fast
-list
+_wyoung_rates p pwyoung psidak pbonf, nsim(`NSIM')
 
 ***
 * Format and output Table 2
@@ -253,10 +268,10 @@ replace var = "Cluster bootstrap"  if _n==_N
 
 foreach v of varlist v_* {
 	replace `v' = 10   if var=="Num. hypotheses"
-	replace `v' = 1000 if var=="Num. observations"
+	replace `v' = 10*`NOBS' if var=="Num. observations"
 	
 	tostring `v', replace force format(%12.3fc)
-	replace `v' = subinstr(`v',".000","",1)
+	replace `v' = subinstr(`v',".000","",1) if inlist(var,"Num. observations","Num. hypotheses")
 	
 	if inlist("`v'","v_iid_b_standard")                           replace `v' = "Homoskedastic" if var=="Model std. errors"
 	if inlist("`v'","v_cluster_b_standard","v_cluster_b_cluster") replace `v' = "Clustered" if var=="Model std. errors"
@@ -270,7 +285,7 @@ label var v_iid_b_standard "(1)"
 label var v_cluster_b_standard "(2)"
 label var v_cluster_b_cluster "(3)"
 
-local fn "Notes: Table reports the proportion of `NSIM_txt' simulations where at least one null hypothesis in a family of 10 hypotheses was rejected. The difference between columns (1) and (2) is the assumption about the standard errors (homoskedastic or clustered). The difference between columns (2) and (3) is the method of bootstrapping (resampling over individual observations versus clusters), which matters only for the Westfall-Young adjustment. All null hypotheses are true, so lower rejection rates indicate better performance. Each simulation generated 100 panels (clusters) with 10 time periods. The Westfall-Young adjustment is applied using `NBOOT_txt' bootstraps."
+local fn "Notes: The table reports the proportion of `NSIM_txt' simulations with at least one rejection using the strict rule \(p < 0.05\). The difference between columns (1) and (2) is the assumption about the standard errors (homoskedastic or clustered). The difference between columns (2) and (3) is the method of bootstrapping (resampling over individual observations versus clusters), which matters only for the Westfall-Young adjustment. All null hypotheses are true, so the proportions estimate the family-wise error rate at a nominal level of 0.05. Each simulation generated `NOBS_txt' panels (clusters) with 10 time periods. The Westfall-Young adjustment is applied using `NBOOT_txt' bootstraps."
 texsave using "`tbldir'/wyoung2.tex", hlines(-4) nofix marker("tab:wyoung2") title("Family-wise rejection proportions at \(\alpha = 0.05\), when the data generating process is serially correlated") footnote("`fn'") varlabels replace
 
 ***********************************
@@ -283,18 +298,7 @@ append using "`outdir'/simulation_nlcom.dta"
 
 
 
-* Flag hypotheses that are rejected at alpha = 0.05
-foreach v in p pwyoung psidak pbonf {
-	assert inrange(`v',0,1)
-	gen `v'_05 = `v'<.05
-}
-
-* Family-wise error rate: probability of rejecting 1 (or more) hypotheses out of this family of 10 hypotheses
-collapse (max) *_*, by(sim scenario) fast
-
-* Calculate what proportion of the time this happens
-collapse (mean) *_*, by(scenario) fast
-list
+_wyoung_rates p pwyoung psidak pbonf, nsim(`NSIM')
 
 ***
 * Format and output LaTeX
@@ -328,10 +332,10 @@ replace var = "Num. hypotheses"     if _n==_N
 foreach v of varlist multiplefamilyp linear nonlinear {
 	replace `v' = 10  if var=="Num. hypotheses" & inlist("`v'","linear","nonlinear")
 	replace `v' = 20  if var=="Num. hypotheses" & inlist("`v'","multiplefamilyp")
-	replace `v' = 100 if var=="Num. observations"
+	replace `v' = `NOBS' if var=="Num. observations"
 	
 	tostring `v', replace force format(%12.3fc)
-	replace `v' = subinstr(`v',".000","",1)
+	replace `v' = subinstr(`v',".000","",1) if inlist(var,"Num. observations","Num. hypotheses")
 }
 
 label var var "Adjustment method"
@@ -339,7 +343,7 @@ label var linear "Linear restriction"
 label var nonlinear "Nonlinear restriction"
 label var multiplefamilyp "Multiple regressors"
 
-local fn "Notes: Table reports the proportion of `NSIM_txt' simulations where at least one null hypothesis in the family was rejected. All null hypotheses are true, so lower rejection rates indicate better performance. Section \ref{SS-multiple regressors} describes the data-generating process used in column (1). Section \ref{SS-combination} describes the data-generating process used in columns (2) and (3). The Westfall-Young adjustment is applied using `NBOOT_txt' bootstraps."
+local fn "Notes: The table reports the proportion of `NSIM_txt' simulations with at least one rejection using the strict rule \(p < 0.05\). All null hypotheses are true, so the proportions estimate the family-wise error rate at a nominal level of 0.05. Section \ref{SS-multiple regressors} describes the data-generating process used in column (1). Section \ref{SS-combination} describes the data-generating process used in columns (2) and (3). The Westfall-Young adjustment is applied using `NBOOT_txt' bootstraps."
 texsave using "`tbldir'/wyoung3.tex", hlines(-2) autonumber nofix marker("tab:wyoung3") title("Family-wise rejection proportions at \(\alpha = 0.05\), when testing hypotheses with multiple regressors or restrictions") footnote("`fn'") varlabels replace
 
 
@@ -353,18 +357,7 @@ replace scenario = "strata" if mi(scenario)
 append using "`outdir'/simulation_permutecluster.dta"
 replace scenario = "cluster" if mi(scenario)
 
-* Flag hypotheses that are rejected at alpha = 0.05
-foreach v in p pwyoung pwyoung_permute psidak pbonf {
-	assert inrange(`v',0,1)
-	gen `v'_05 = `v'<.05
-}
-
-* Family-wise error rate: probability of rejecting 1 (or more) hypotheses out of this family of 10 hypotheses
-collapse (max) *_05, by(sim scenario) fast
-
-* Calculate what proportion of the time this happens
-collapse (mean) *_*, by(scenario) fast
-list
+_wyoung_rates p pwyoung pwyoung_permute psidak pbonf, nsim(`NSIM')
 
 ***
 * Format and output LaTeX
@@ -399,11 +392,11 @@ replace var = "Num. hypotheses"     if _n==_N
 
 foreach v of varlist permute strata cluster {
 	replace `v' = 10  if var=="Num. hypotheses"
-	replace `v' = 100 if var=="Num. observations" & inlist("`v'","permute","strata")
-	replace `v' = 1000 if var=="Num. observations" & inlist("`v'","cluster")
+	replace `v' = `NOBS' if var=="Num. observations" & inlist("`v'","permute","strata")
+	replace `v' = 10*`NOBS' if var=="Num. observations" & inlist("`v'","cluster")
 	
 	tostring `v', replace force format(%12.3fc)
-	replace `v' = subinstr(`v',".000","",1)
+	replace `v' = subinstr(`v',".000","",1) if inlist(var,"Num. observations","Num. hypotheses")
 
 	replace `v' = "" if `v'=="."
 }
@@ -413,7 +406,7 @@ label var permute "Individual"
 label var strata "Stratified"
 label var cluster "Clustered"
 
-local fn "Notes: Table reports the proportion of `NSIM_txt' simulations where at least one null hypothesis in the family was rejected. All null hypotheses are true, so lower rejection rates indicate better performance. In column (1), individuals are randomly assigned to treatment with a probability of 0.5. In column (2), assignment is stratified into 10 equally sized strata. In column (3), treatment is assigned at the cluster level, with 100 clusters of 10 observations each. The Westfall-Young adjustments are applied using `NBOOT_txt' bootstraps/permutations."
+local fn "Notes: The table reports the proportion of `NSIM_txt' simulations with at least one rejection using the strict rule \(p < 0.05\). All null hypotheses are true, so the proportions estimate the family-wise error rate at a nominal level of 0.05. In column (1), individuals are randomly assigned to treatment with a probability of 0.5. In column (2), treatment is randomly assigned to half of each of 10 strata, rounding down for odd stratum sizes. In column (3), treatment is assigned at the cluster level, with `NOBS_txt' clusters of 10 observations each. The Westfall-Young adjustments are applied using `NBOOT_txt' bootstraps/permutations."
 local headerlines `"headerlines2("& \multicolumn{3}{c}{Method of random assignment} \tabularnewline" "\cmidrule{2-4}")"'
 texsave using "`tbldir'/wyoung4.tex", hlines(-2) autonumber nofix marker("tab:wyoung4") title("Family-wise rejection proportions at \(\alpha = 0.05\), when treatment is randomized") footnote("`fn'") varlabels `headerlines' replace
 
