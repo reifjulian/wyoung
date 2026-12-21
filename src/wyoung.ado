@@ -587,7 +587,7 @@ program define wyoung, rclass
 
 			* Prepare the resampled data once for all models
 			if `"`postresample'"'!="" {
-				cap `postresample'
+				cap noi qui `postresample'
 				if _rc {
 					local rc = _rc
 					noi di as error `"postresample() failed in replication `i': `postresample'"'
