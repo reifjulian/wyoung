@@ -52,8 +52,8 @@ di "Start date and time: $S_DATE $S_TIME"
 
 qui {
 
-	* Each batch of simulations uses the same seed and a different stream of random numbers. This ensures that the random numbers
-	* drawn by batches running in parallel are independent of each other; see -help set rngstream-. The stream number can range from 1 to 32,767
+	* Batches within a scenario use distinct random-number streams. Across scenarios, batches with
+	* the same first simulation index reuse the same stream and seed. See -help set rngstream-.
 	set rng mt64s
 	set rngstream `first'
 	set seed 20
@@ -74,6 +74,8 @@ qui {
 				gen y_`y' = e_`y'
 			}
 			wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x") familyp(x) singlestep replace
+			gen long N_reps = r(N_reps)
+			gen long N_misreps = r(N_misreps)
 		}
 
 		***
@@ -86,6 +88,8 @@ qui {
 			gen y = rnormal(0,1)
 			
 			wyoung, reps(`NBOOT') cmd("_regress y x if subgroup==1" "_regress y x if subgroup==2" "_regress y x if subgroup==3" "_regress y x if subgroup==4" "_regress y x if subgroup==5" "_regress y x if subgroup==6" "_regress y x if subgroup==7" "_regress y x if subgroup==8" "_regress y x if subgroup==9" "_regress y x if subgroup==10") strata(subgroup) familyp(x) singlestep replace
+			gen long N_reps = r(N_reps)
+			gen long N_misreps = r(N_misreps)
 		}
 				
 		***
@@ -98,6 +102,8 @@ qui {
 			}
 			gen byte dummy=1
 			wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR dummy, nocons") familyp(dummy) singlestep replace
+			gen long N_reps = r(N_reps)
+			gen long N_misreps = r(N_misreps)
 		}
 		
 		***
@@ -122,6 +128,8 @@ qui {
 				gen y_`y' = `beta'*x + e_`y'
 			}
 			wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x") familyp(x) singlestep replace
+			gen long N_reps = r(N_reps)
+			gen long N_misreps = r(N_misreps)
 		}
 		
 		***
@@ -150,12 +158,16 @@ qui {
 			local current_seed "`c(seed)'"
 			preserve
 				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x, cluster(panel)") familyp(x) singlestep replace cluster(panel)
+				gen long N_reps = r(N_reps)
+				gen long N_misreps = r(N_misreps)
 				gen vce       = "cluster"
 				gen bootstrap = "cluster"
 				save "`t'", replace
 			restore, preserve 
 				set seed `current_seed'
 				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x, cluster(panel)") familyp(x) singlestep replace force
+				gen long N_reps = r(N_reps)
+				gen long N_misreps = r(N_misreps)
 				gen vce       = "cluster"
 				gen bootstrap = "standard"
 				append using "`t'"
@@ -163,6 +175,8 @@ qui {
 			restore
 				set seed `current_seed'
 				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x") familyp(x) singlestep replace
+				gen long N_reps = r(N_reps)
+				gen long N_misreps = r(N_misreps)
 				gen vce       = "iid"
 				gen bootstrap = "standard"
 				append using "`t'"				
@@ -181,6 +195,8 @@ qui {
 			
 			* Estimate two sets of hypotheses: (1) linear: _b[x1] - 4*_b[x2] = 2 - 4*0.5 = 0 (2) nonlinear: _b[x1]*_b[x2]-1 = 2*0.5 - 1 = 0
 			wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x1 x2") familyp(_b[x1] - 4*_b[x2]) singlestep familypexp replace
+			gen long N_reps = r(N_reps)
+			gen long N_misreps = r(N_misreps)
 			gen scenario = "linear"
 		}
 		
@@ -193,6 +209,8 @@ qui {
 			}
 			
 			wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR x1 x2") familyp( _b[x1]*_b[x2] - 1) singlestep familypexp replace
+			gen long N_reps = r(N_reps)
+			gen long N_misreps = r(N_misreps)
 			gen scenario = "nonlinear"
 		}		
 		
@@ -207,6 +225,8 @@ qui {
 				gen y_`y' = e_`y'
 			}
 			wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR treat1 treat2") familyp(treat1 treat2) singlestep replace
+			gen long N_reps = r(N_reps)
+			gen long N_misreps = r(N_misreps)
 		}
 		
 		***
@@ -222,10 +242,14 @@ qui {
 			local current_seed "`c(seed)'"
 			preserve
 				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) singlestep replace
+				gen long N_reps = r(N_reps)
+				gen long N_misreps = r(N_misreps)
 				save "`t'", replace
 			restore
 				set seed `current_seed'
 				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) permute(treat) singlestep replace
+				gen long N_reps_permute = r(N_reps)
+				gen long N_misreps_permute = r(N_misreps)
 				drop coef stderr p pbonf* psidak*
 				ren pwy* pwy*_permute
 				merge 1:1 k model outcome familyp using "`t'", assert(match) nogenerate
@@ -236,11 +260,11 @@ qui {
 		***
 		if "`scen'"=="permutestrata" {
 
-			* 10 strata, 50% treated in each strata
+			* Treat half of each of the 10 strata, rounding down for odd stratum sizes
 			gen strata = mod(_n,10)
 			gen double rand = rnormal()
 			sort strata rand
-			by strata: gen byte treat = _n<=5
+			by strata: gen byte treat = _n<=_N/2
 
 			qui forval y = 1/10 {		
 				gen e_`y' = rnormal(0,1)
@@ -250,10 +274,14 @@ qui {
 			local current_seed "`c(seed)'"
 			preserve
 				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) strata(strata) singlestep replace
+				gen long N_reps = r(N_reps)
+				gen long N_misreps = r(N_misreps)
 				save "`t'", replace
 			restore
 				set seed `current_seed'
 				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR treat") familyp(treat) permute(treat) strata(strata) singlestep replace
+				gen long N_reps_permute = r(N_reps)
+				gen long N_misreps_permute = r(N_misreps)
 				drop coef stderr p pbonf* psidak*
 				ren pwy* pwy*_permute
 				merge 1:1 k model outcome familyp using "`t'", assert(match) nogenerate
@@ -284,10 +312,14 @@ qui {
 			local current_seed "`c(seed)'"
 			preserve
 				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR treat, cluster(clusterid)") familyp(treat) singlestep replace cluster(clusterid)
+				gen long N_reps = r(N_reps)
+				gen long N_misreps = r(N_misreps)
 				save "`t'", replace
 			restore
 				set seed `current_seed'
 				wyoung y_*, reps(`NBOOT') cmd("_regress OUTCOMEVAR treat, cluster(clusterid)") familyp(treat) permute(treat) cluster(clusterid) singlestep replace
+				gen long N_reps_permute = r(N_reps)
+				gen long N_misreps_permute = r(N_misreps)
 				drop coef stderr p pbonf* psidak*
 				ren pwy* pwy*_permute
 				merge 1:1 k model outcome familyp using "`t'", assert(match) nogenerate				
