@@ -27,6 +27,6 @@ Hypotheses are true&Y&Y&N&Y \tabularnewline
 \bottomrule \addlinespace[\belowrulesep]
 
 \end{tabularx}
-\\ \parbox{\linewidth}{\footnotesize Notes: Table reports the proportion of 2,000 simulations where at least one null hypothesis in a family of 10 hypotheses was rejected. In the simulations reported in columns (1), (2), and (4), all hypotheses are true, so lower rejection rates indicate better performance. In contrast, for the simulation reported in column (3), all hypotheses are false, so higher rejection rates indicate better performance. The Westfall-Young adjustment is applied using 1,000 bootstraps.}
+\\ \parbox{\linewidth}{\footnotesize Notes: The table reports the proportion of 2,000 simulations with at least one rejection using the strict rule \(p < 0.05\). In columns (1), (2), and (4), all null hypotheses are true, so the proportions estimate the family-wise error rate at a nominal level of 0.05. In column (3), all null hypotheses are false, so the proportion estimates the power to detect at least one effect. Column (2) uses 100 observations per regression and 1,000 observations in total. The Westfall-Young adjustment is applied using 1,000 bootstraps.}
 \end{table}
 \end{document}

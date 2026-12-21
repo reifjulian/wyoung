@@ -17,8 +17,8 @@
 &{(1)}&{(2)}&{(3)} \tabularnewline \midrule
 {Adjustment method}&{Multiple regressors}&{Linear restriction}&{Nonlinear restriction} \tabularnewline
 \midrule \addlinespace[\belowrulesep]
-Unadjusted&0.647&0.400&0.432 \tabularnewline
-Bonferroni-Holm&0.049&0.045&0.061 \tabularnewline
+Unadjusted&0.648&0.400&0.432 \tabularnewline
+Bonferroni-Holm&0.050&0.046&0.061 \tabularnewline
 Sidak-Holm&0.050&0.047&0.064 \tabularnewline
 Westfall-Young&0.047&0.043&0.047 \tabularnewline
 \midrule Num. observations&100&100&100 \tabularnewline
@@ -26,6 +26,6 @@ Num. hypotheses&20&10&10 \tabularnewline
 \bottomrule \addlinespace[\belowrulesep]
 
 \end{tabularx}
-\\ \parbox{\linewidth}{\footnotesize Notes: Table reports the proportion of 2,000 simulations where at least one null hypothesis in the family was rejected. All null hypotheses are true, so lower rejection rates indicate better performance. Section \ref{SS-multiple regressors} describes the data-generating process used in column (1). Section \ref{SS-combination} describes the data-generating process used in columns (2) and (3). The Westfall-Young adjustment is applied using 1,000 bootstraps.}
+\\ \parbox{\linewidth}{\footnotesize Notes: The table reports the proportion of 2,000 simulations with at least one rejection using the strict rule \(p < 0.05\). All null hypotheses are true, so the proportions estimate the family-wise error rate at a nominal level of 0.05. Section \ref{SS-multiple regressors} describes the data-generating process used in column (1). Section \ref{SS-combination} describes the data-generating process used in columns (2) and (3). The Westfall-Young adjustment is applied using 1,000 bootstraps.}
 \end{table}
 \end{document}

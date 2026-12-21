@@ -19,15 +19,15 @@
 {Adjustment method}&{Individual}&{Stratified}&{Clustered} \tabularnewline
 \midrule \addlinespace[\belowrulesep]
 Unadjusted&0.388&0.387&0.401 \tabularnewline
-Bonferroni-Holm&0.049&0.036&0.052 \tabularnewline
-Sidak-Holm&0.051&0.038&0.052 \tabularnewline
-Westfall-Young (bootstrap)&0.047&0.058&0.045 \tabularnewline
+Bonferroni-Holm&0.050&0.037&0.052 \tabularnewline
+Sidak-Holm&0.051&0.038&0.053 \tabularnewline
+Westfall-Young (bootstrap)&0.047&0.058&0.046 \tabularnewline
 Westfall-Young (permutation)&0.052&0.040&0.050 \tabularnewline
 \midrule Num. observations&100&100&1,000 \tabularnewline
 Num. hypotheses&10&10&10 \tabularnewline
 \bottomrule \addlinespace[\belowrulesep]
 
 \end{tabularx}
-\\ \parbox{\linewidth}{\footnotesize Notes: Table reports the proportion of 2,000 simulations where at least one null hypothesis in the family was rejected. All null hypotheses are true, so lower rejection rates indicate better performance. In column (1), individuals are randomly assigned to treatment with a probability of 0.5. In column (2), assignment is stratified into 10 equally sized strata. In column (3), treatment is assigned at the cluster level, with 100 clusters of 10 observations each. The Westfall-Young adjustments are applied using 1,000 bootstraps/permutations.}
+\\ \parbox{\linewidth}{\footnotesize Notes: The table reports the proportion of 2,000 simulations with at least one rejection using the strict rule \(p < 0.05\). All null hypotheses are true, so the proportions estimate the family-wise error rate at a nominal level of 0.05. In column (1), individuals are randomly assigned to treatment with a probability of 0.5. In column (2), treatment is randomly assigned to half of each of 10 strata, rounding down for odd stratum sizes. In column (3), treatment is assigned at the cluster level, with 100 clusters of 10 observations each. The Westfall-Young adjustments are applied using 1,000 bootstraps/permutations.}
 \end{table}
 \end{document}
