@@ -17,7 +17,7 @@ help {hi:wyoung}
 {cmd:permute(}{help varlist:varlist}{cmd:)} {cmdab:permutep:rogram(}{it:pgmname [, options]}{cmd:)}
 {cmdab:postres:ample(}{it:command}{cmd:)}
 {cmd:strata(}{help varlist:varlist}{cmd:)} {cmd:cluster(}{help varlist:varlist}{cmd:)}
-{cmd:force} {cmdab:single:step} {cmd:detail} {cmd:noresampling} {cmd:familypexp} {cmd:replace}]
+{cmd:force} {cmdab:single:step} {cmd:detail} {cmd:noresampling} {cmd:familypexp} {cmd:eps(}{it:#}{cmd:)} {cmd:replace}]
 
 {p 4 8 2}Syntax 2: multiple hypothesis testing {hline 2} more general but lengthier syntax for specifying different models with multiple outcomes
 
@@ -25,8 +25,8 @@ help {hi:wyoung}
 [{cmdab:r:eps(}{it:#}{cmd:)} {cmd:seed(}{it:#}{cmd:)} 
 {cmd:permute(}{help varlist:varlist}{cmd:)} {cmdab:permutep:rogram(}{it:pgmname [, options]}{cmd:)}
 {cmdab:postres:ample(}{it:command}{cmd:)}
-{cmd:strata(}{help varlist:varlist}{cmd:)} {cmd:cluster(}{help varlist:varlist}{cmd:)} 
-{cmd:force} {cmdab:single:step} {cmd:detail} {cmd:noresampling} {cmd:familypexp} {cmd:replace}]
+{cmd:strata(}{help varlist:varlist}{cmd:)} {cmd:cluster(}{help varlist:varlist}{cmd:)}
+{cmd:force} {cmdab:single:step} {cmd:detail} {cmd:noresampling} {cmd:familypexp} {cmd:eps(}{it:#}{cmd:)} {cmd:replace}]
 
 
 {title:Options}
@@ -147,6 +147,12 @@ step-down counterparts also control the type III error rate is unknown (Westfall
 If employing Syntax 2, then {cmd:familypexp} indicates that 
 you are providing {cmd:familyp("}{it:exp1}{cmd:"} [{cmd:"}{it:exp2}{cmd:"} ...]{cmd:)} instead of {cmd:familyp("}{it:varname1}{cmd:"} [{cmd:"}{it:varname2}{cmd:"} ...]{cmd:)}.
 Specifying {cmd:familypexp} increases the set of possible hypothesis tests, but may cause {cmd:wyoung} to produce less helpful error messages when you make a syntax mistake.
+
+{p 4 8 2}
+{cmd:eps(}{it:#}{cmd:)} specifies the numerical tolerance for testing whether a resampled {it:p}-value is less than or equal to the observed {it:p}-value.
+The comparison is considered true if the resampled {it:p}-value is less than or equal to the observed {it:p}-value multiplied by (1 + {it:#}).
+The tolerance ensures that a resample that reproduces the original estimate, such as a permutation that returns the original treatment assignment, is counted as a tie despite rounding error.
+The default is {cmd:eps(1e-7)}. You will not have to specify {cmd:eps()} under normal circumstances.
 
 {p 4 8 2}
 {cmd:replace} replaces data in memory with {cmd:wyoung} results.

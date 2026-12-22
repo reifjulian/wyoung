@@ -1,5 +1,5 @@
 *! wyoung 2.1 19dec2026 by Julian Reif
-* 2.1: requires Stata 16. drops replications with missing p-values. fixed bugs affecting tied p-values and permute(). improved speed and precision
+* 2.1: requires Stata 16. drops replications with missing p-values. fixed bugs affecting tied p-values and permute(). added eps option. improved speed and precision
 * 2.0.1: fixed bug affecting permute() when performing nonlinear tests
 * 2.0: added permute option (thanks to Adam Sacarny). renamed bootstraps option to reps and set default to 100. fixed factor variables bug
 * 1.3.3: fixed bug where unadjusted p-val was reported assuming normality (affected Stata versions 14 and lower only)
@@ -26,7 +26,7 @@ program define wyoung, rclass
 	version 16
 
 	* Syntax 1: one model with multiple outcomes (and possibly multiple controls and subgroups)
-	syntax [varlist(default=none)], cmd(string) familyp(string) [Reps(numlist int max=1 >0) BOOTstraps(numlist int max=1 >0) weights(varlist) noRESAMPling seed(numlist max=1) strata(varlist) cluster(varlist) subgroup(varname numeric) controls(string asis) controlsinteract(string asis) force detail SINGLEstep familypexp permute(varlist) PERMUTEProgram(string) POSTRESample(string) replace]
+	syntax [varlist(default=none)], cmd(string) familyp(string) [Reps(numlist int max=1 >0) BOOTstraps(numlist int max=1 >0) weights(varlist) noRESAMPling seed(numlist max=1) strata(varlist) cluster(varlist) subgroup(varname numeric) controls(string asis) controlsinteract(string asis) force detail SINGLEstep familypexp permute(varlist) PERMUTEProgram(string) POSTRESample(string) eps(real 1e-7) replace]
 
 	local outcome_vars "`varlist'"
 	
@@ -63,7 +63,13 @@ program define wyoung, rclass
 	if "`reps'"=="" local reps `bootstraps'
 	if "`reps'`bootstraps'"=="" local reps=100	
 	local N = `reps'
-	
+
+	* Numerical tolerance for comparing resampled p-values to the observed p-value
+	if mi(`eps') | `eps'<0 {
+		di as error "{bf:eps()} must be greater than or equal to zero"
+		exit 198
+	}
+
 	* Seed option
 	if !mi("`seed'") {
 		cap set seed `seed'
@@ -680,8 +686,10 @@ program define wyoung, rclass
 		if !mi("`detail'") local Nstats "(mean) Navg=N (min) Nmin=N (max) Nmax=N"
 
 		* Steps 3 and 4. Calculate step-down and single-step Westfall-Young adjusted p-value
-		qui gen counter  = qstar <=p
-		qui gen counter1 = qstar1<=p
+		* A resampled p-value that should equal the observed p-value exactly (e.g., a permutation that reproduces the observed assignment) can differ from it in the last bits.
+		* Count these ties by using a relative tolerance, which, unlike an absolute tolerance, does not merge distinct small p-values.
+		qui gen byte counter  = qstar <=p*(1+`eps')
+		qui gen byte counter1 = qstar1<=p*(1+`eps')
 		collapse (sum) counter* `Nstats', by(k) fast
 		qui gen double pwyoung  = counter /`N_reps'
 		qui gen double pwyoung1 = counter1/`N_reps'

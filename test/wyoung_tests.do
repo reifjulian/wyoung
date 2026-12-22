@@ -1111,6 +1111,127 @@ assert _rc==504
 
 
 *******************************
+* Tied p-values under permutation, and the eps() option
+*******************************
+
+* Four observations: the 6 distinct assignments yield only 3 distinct p-values, so ties are common. Results must not depend on the default storage type
+clear
+input x y
+0 1
+0 2
+1 3
+1 4
+end
+tempfile fourobs
+save "`fourobs'"
+foreach type in float double {
+	set type `type'
+	use "`fourobs'", clear
+	wyoung y, cmd(regress OUTCOMEVAR x) familyp(x) permute(x) seed(42) reps(300) singlestep replace
+	local pw_`type'  = pwyoung[1]
+	local pw1_`type' = pwyoung1[1]
+}
+set type float
+assert `pw_float'==`pw_double' & `pw1_float'==`pw1_double'
+assert `pw_float'==`pw1_float'
+* 2 of the 6 assignments (the observed one and its mirror image) reproduce the observed p-value
+assert inrange(`pw_float', 0.25, 0.42)
+
+* Identity permutation: every replication reproduces the observed assignment, so the adjusted p-value must equal 1
+sysuse auto, clear
+gen oid = _n
+wyoung mpg, cmd(regress OUTCOMEVAR displacement) familyp(displacement) permute(displacement) strata(oid) reps(3) singlestep replace
+assert pwyoung==1 & pwyoung1==1
+
+* Identity permutation with random data and different estimators, including iterative ones and a nonlinear hypothesis
+set seed 8
+forval d = 1/20 {
+	foreach m in regress robust logit poisson nonlinear {
+		qui {
+			clear
+			set obs 40
+			gen x = rnormal()
+			gen z = rnormal()
+			gen oid = _n
+			if "`m'"=="logit"        gen y = runiform()<invlogit(0.5*x+0.3*z)
+			else if "`m'"=="poisson" gen y = rpoisson(exp(0.3*x+0.2*z))
+			else                     gen y = (1+3*runiform())*x + z + rnormal()
+
+			local model "regress OUTCOMEVAR x z"
+			local fam   "familyp(x)"
+			if "`m'"=="robust"    local model "regress OUTCOMEVAR x z, vce(robust)"
+			if "`m'"=="logit"     local model "logit OUTCOMEVAR x z"
+			if "`m'"=="poisson"   local model "poisson OUTCOMEVAR x z"
+			if "`m'"=="nonlinear" local fam   "familyp(_b[x]*_b[z]) familypexp"
+
+			wyoung y, cmd(`model') `fam' permute(x z) strata(oid) reps(2) singlestep replace
+			assert pwyoung==1 & pwyoung1==1
+		}
+	}
+}
+
+* The tolerance is relative: distinct small p-values are not counted as ties, even when they differ by far less than eps()
+* The program -nudge- adds noise to x, so that every replication yields the same p-value, which is tiny but larger than the observed one
+cap program drop nudge
+program define nudge
+	syntax varname [, *]
+	replace `varlist' = `varlist' + 0.5*w
+end
+clear
+set seed 5
+set obs 30
+gen double x = rnormal()
+gen double w = rnormal()
+gen double y = x + 0.1*rnormal()
+regress y x
+lincom x
+local p = r(p)
+preserve
+nudge x
+regress y x
+test x == 0
+local pstar = r(p)
+restore
+assert `pstar' > `p'*(1+1e-7)
+assert `pstar' - `p' < 1e-7
+
+preserve
+wyoung y, cmd(regress OUTCOMEVAR x) familyp(x) permute(x) permuteprogram(nudge) reps(5) singlestep replace
+assert pwyoung==0 & pwyoung1==0
+restore
+
+* eps(0) performs a strict comparison
+preserve
+wyoung y, cmd(regress OUTCOMEVAR x) familyp(x) permute(x) permuteprogram(nudge) reps(5) eps(0) singlestep replace
+assert pwyoung==0 & pwyoung1==0
+restore
+
+* A sufficiently large eps() counts these replications as ties (syntax 1 and syntax 2)
+local eps = 2*`pstar'/`p'
+preserve
+wyoung y, cmd(regress OUTCOMEVAR x) familyp(x) permute(x) permuteprogram(nudge) reps(5) eps(`eps') singlestep replace
+assert pwyoung==1 & pwyoung1==1
+restore
+preserve
+wyoung, cmd("regress y x") familyp(x) permute(x) permuteprogram(nudge) reps(5) eps(`eps') singlestep replace
+assert pwyoung==1 & pwyoung1==1
+restore
+
+* eps() must be greater than or equal to zero
+rcof noi wyoung y, cmd(regress OUTCOMEVAR x) familyp(x) permute(x) reps(5) eps(-1)
+assert _rc==198
+rcof noi wyoung, cmd("regress y x") familyp(x) permute(x) reps(5) eps(-1)
+assert _rc==198
+rcof noi wyoung y, cmd(regress OUTCOMEVAR x) familyp(x) permute(x) reps(5) eps(.)
+assert _rc==198
+
+* eps() has no effect on a bootstrap with continuous outcomes
+sysuse auto, clear
+wyoung mpg headroom turn, cmd("regress OUTCOMEVAR displacement length") familyp(displacement) reps(100) seed(20) eps(0) replace
+cf _all using "compare/examp1.dta"
+
+
+*******************************
 * Stored results
 *******************************
 
