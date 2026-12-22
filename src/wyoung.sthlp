@@ -152,7 +152,7 @@ Specifying {cmd:familypexp} increases the set of possible hypothesis tests, but 
 {cmd:eps(}{it:#}{cmd:)} specifies the numerical tolerance for testing whether a resampled {it:p}-value is less than or equal to the observed {it:p}-value.
 The comparison is considered true if the resampled {it:p}-value is less than or equal to the observed {it:p}-value multiplied by (1 + {it:#}).
 The tolerance ensures that a resample that reproduces the original estimate, such as a permutation that returns the original treatment assignment, is counted as a tie despite rounding error.
-The default is {cmd:eps(1e-7)}. You will not have to specify {cmd:eps()} under normal circumstances.
+The default is {cmd:eps(1e-7)}. This option is seldom used.
 
 {p 4 8 2}
 {cmd:replace} replaces data in memory with {cmd:wyoung} results.
