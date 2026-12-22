@@ -12,24 +12,27 @@ help {hi:wyoung}
 
 {p 8 14 2}{cmd:wyoung} {help varlist:varlist}, {cmd:cmd(}{it:model}{cmd:)} {cmd:familyp(}{help varlist:varlist}{cmd:)}
 [{cmd:subgroup(}{help varname:varname}{cmd:)} {cmd:controls(}"{help varlist:varlist1}" ["{help varlist:varlist2}" ...]{cmd:)}
+{cmd:controlsinteract(}"{help varlist:varlist1}" ["{help varlist:varlist2}" ...]{cmd:)}
 {cmdab:r:eps(}{it:#}{cmd:)} {cmd:seed(}{it:#}{cmd:)} 
 {cmd:permute(}{help varlist:varlist}{cmd:)} {cmdab:permutep:rogram(}{it:pgmname [, options]}{cmd:)}
+{cmdab:postres:ample(}{it:command}{cmd:)}
 {cmd:strata(}{help varlist:varlist}{cmd:)} {cmd:cluster(}{help varlist:varlist}{cmd:)}
-{cmd:force} {cmdab:single:step} {cmd:detail} {cmd:noresampling} {cmd:familypexp} {cmd:replace}]
+{cmd:force} {cmdab:single:step} {cmd:detail} {cmd:noresampling} {cmd:familypexp} {cmd:eps(}{it:#}{cmd:)} {cmd:replace}]
 
 {p 4 8 2}Syntax 2: multiple hypothesis testing {hline 2} more general but lengthier syntax for specifying different models with multiple outcomes
 
 {p 8 14 2}{cmd:wyoung}, {cmd:cmd("}{it:model1}{cmd:"} [{cmd:"}{it:model2}{cmd:"} ...]{cmd:)} {cmd:familyp("}{it:varname1}{cmd:"} [{cmd:"}{it:varname2}{cmd:"} ...]{cmd:)}
 [{cmdab:r:eps(}{it:#}{cmd:)} {cmd:seed(}{it:#}{cmd:)} 
 {cmd:permute(}{help varlist:varlist}{cmd:)} {cmdab:permutep:rogram(}{it:pgmname [, options]}{cmd:)}
-{cmd:strata(}{help varlist:varlist}{cmd:)} {cmd:cluster(}{help varlist:varlist}{cmd:)} 
-{cmd:force} {cmdab:single:step} {cmd:detail} {cmd:noresampling} {cmd:familypexp} {cmd:replace}]
+{cmdab:postres:ample(}{it:command}{cmd:)}
+{cmd:strata(}{help varlist:varlist}{cmd:)} {cmd:cluster(}{help varlist:varlist}{cmd:)}
+{cmd:force} {cmdab:single:step} {cmd:detail} {cmd:noresampling} {cmd:familypexp} {cmd:eps(}{it:#}{cmd:)} {cmd:replace}]
 
 
 {title:Options}
 
 {p 4 8 2}
-{cmd:cmd(}{cmd:)}, {cmd:familyp(}{cmd:)}, {cmd:subgroup(}{cmd:)}, {cmd:controls(}{cmd:)}
+{cmd:cmd(}{cmd:)}, {cmd:familyp(}{cmd:)}, {cmd:subgroup(}{cmd:)}, {cmd:controls(}{cmd:)}, {cmd:controlsinteract(}{cmd:)}
 
 {p 8 8 2} Syntax 1: one model with multiple outcomes (see example 1 below)
 
@@ -43,8 +46,11 @@ help {hi:wyoung}
 {p 12 12 2}
 {cmd:subgroup(}{help varname:varname}{cmd:)} specifies an integer variable identifying subgroups. 
 If {cmd:subgroup()} is specified, {cmd:wyoung} will estimate models separately for each subgroup. 
-By default, specifying {cmd:subgroup()} will cause {cmd:wyoung} to select bootstrap/permutation 
-samples within each subgroup, unless you specify otherwise in {cmd:strata()}.
+By default, {cmd:wyoung} resamples within each subgroup.
+If clusters span multiple subgroups, this default would split clusters, so you must specify
+{cmd:strata()} explicitly when bootstrapping or permuting.
+To resample whole clusters without stratification, first run {cmd:generate byte one = 1}
+and specify {cmd:strata(one)}.
 See example 4 below.
 
 {p 12 12 2}
@@ -53,7 +59,7 @@ The control variables are indicated in {it:model} by "CONTROLVARS" (upper case).
 For the first outcome variable, {cmd:wyoung} will substitute {it:varlist1} into "CONTROLVARS", for the second outcome it will
 substitute {it:varlist2}, and so on. See example 7 below.
 
-{p 12 12 12}
+{p 12 12 2}
 {cmd:controlsinteract(}"{help varlist:varlist1}" ["{help varlist:varlist2}" ...]{cmd:)} is an alternative to {cmd:controls()} that 
 estimates the model separately for all pairwise combinations of outcome variables and specified controls.
 Each set of controls will be substituted into "CONTROLVARS" as specified in {it:model}.
@@ -71,6 +77,8 @@ If only one {it:varname} is specified, {cmd:wyoung} applies it to all {it:model}
 
 {p 4 8 2}
 {cmdab:r:eps(}{it:#}{cmd:)} perform # bootstraps/permutations for resampling; default is {cmd:reps(100)}.
+If a {it:p}-value cannot be calculated in a replication (for example, because the coefficient is omitted from the model in that sample), then {cmd:wyoung} issues a warning, drops that replication, 
+and calculates the Westfall-Young adjusted {it:p}-values using the complete replications only.
 
 {p 4 8 2}
 {cmd:seed(}{it:#}{cmd:)} sets the random-number seed. Specifying this option is equivalent to typing the following command prior to calling {cmd:wyoung}:
@@ -80,12 +88,16 @@ If only one {it:varname} is specified, {cmd:wyoung} applies it to all {it:model}
 
 {p 4 8 2}
 {cmd:strata(}{help varlist:varlist}{cmd:)} specifies variables that identify strata. If {cmd:strata()} is specified, bootstrap/permutation samples are selected within each stratum.
+Missing values are not allowed during resampling unless {cmd:force} is specified.
 
 {p 4 8 2}
 {cmd:cluster(}{help varlist:varlist}{cmd:)} specifies variables that identify clusters.  
-If {cmd:cluster()} is specified, the bootstrap/permutation samples are selected treating each cluster, as defined by {it:varlist}, as one unit of assignment.
+Each cluster is resampled as a unit. When {cmd:strata()} is specified, observations
+belong to the same cluster only if they share both the same stratum and the same cluster ID.
 This option is required if {it:model} includes clustered standard errors, unless {cmd:force} is specified.
-See example 3 below.
+Only one variable may be specified when bootstrapping.
+Missing values are not allowed during resampling unless {cmd:force} is specified.
+See example 3 below and the note on bootstrap cluster IDs under Remarks.
 
 {p 4 8 2}
 {cmd:permute(}{help varlist:varlist}{cmd:)} instructs {cmd:wyoung} to permute (rerandomize) {it:varlist} instead of drawing a bootstrap sample.
@@ -102,11 +114,22 @@ As an example, suppose you have a program that accepts a custom string option, s
 Specify your command and your custom option with the code {cmd:permuteprogram(myprogram, option1("myoption"))}.
 In your program, parse the inputs using the {help syntax:syntax} command:
 
-{p 12 12 2} {cmd:. syntax varlist [, strata(varname) cluster(varname) option1(string)]}
+{p 12 12 2} {cmd:. syntax varlist [, strata(varlist) cluster(varlist) option1(string)]}
 
 {p 4 8 2}
-{cmd:force} allows the user to include a model with clustered standard errors without also specifying the {cmd:cluster()} bootstrap option,
-and to permute variables with missing values.
+{cmdab:postres:ample(}{it:command}{cmd:)} instructs {cmd:wyoung} to run {it:command} after
+each bootstrap draw or permutation and before estimating the models.
+If your data are {cmd:xtset id t} and your model includes lag operators, specify
+{cmd:postresample(sort id t)} to restore the panel and time order after each resample.
+This option cannot be combined with {cmd:noresampling}.
+
+{p 4 8 2}
+{cmd:force} issues a warning instead of an error when a model uses clustered standard errors
+without a corresponding {cmd:cluster()} option or when variables specified in {cmd:permute()},
+{cmd:cluster()}, or {cmd:strata()} contain missing values.
+Missing cluster or stratum IDs can cause the original estimation sample and the resampling
+sample to differ. For example, a bootstrap draw can assign a new cluster ID to observations
+excluded from the original regression because their cluster ID was missing.
 
 {p 4 8 2}
 {cmdab:single:step} computes the single-step adjusted {it:p}-value in addition to the step-down value. Resampling-based single-step methods often control type III (sign) error rates. Whether their
@@ -126,6 +149,12 @@ you are providing {cmd:familyp("}{it:exp1}{cmd:"} [{cmd:"}{it:exp2}{cmd:"} ...]{
 Specifying {cmd:familypexp} increases the set of possible hypothesis tests, but may cause {cmd:wyoung} to produce less helpful error messages when you make a syntax mistake.
 
 {p 4 8 2}
+{cmd:eps(}{it:#}{cmd:)} specifies the numerical tolerance for testing whether a resampled {it:p}-value is less than or equal to the observed {it:p}-value.
+The comparison is considered true if the resampled {it:p}-value is less than or equal to the observed {it:p}-value multiplied by (1 + {it:#}).
+The tolerance ensures that a resample that reproduces the original estimate, such as a permutation that returns the original treatment assignment, is counted as a tie despite rounding error.
+The default is {cmd:eps(1e-7)}. This option is seldom used.
+
+{p 4 8 2}
 {cmd:replace} replaces data in memory with {cmd:wyoung} results.
 
 
@@ -135,13 +164,15 @@ Specifying {cmd:familypexp} increases the set of possible hypothesis tests, but 
 This method leverages resampling techniques, such as bootstrapping (sampling with replacement) or permutation (shuffling), to adjust the standard {it:p}-values obtained from model estimation. 
 It also computes the Bonferroni-Holm and Sidak-Holm adjusted {it:p}-values.
 
+{p 4 4 2}{cmd:wyoung} requires Stata version 16 or later.
+
 {p 4 4 2}The family-wise error rate (FWER) is the probability of rejecting at least one true null hypothesis---commonly referred to as making a "false discovery"---within a "family" of hypotheses. 
-A procedure is said to provide {it:strong control} of the FWER if it maintains the error rate at or below a specified level regardless of how many of the hypotheses are true. 
+A procedure is said to provide {it:strong control} of the FWER if it maintains the error rate at or below a specified level regardless of which or how many of the hypotheses are true.
 In contrast, {it:weak control} of the FWER applies only under the assumption that all hypotheses are true, i.e., when the complete null hypothesis holds.
 
-{p 4 4 2}The Westfall-Young resampling algorithm provides strong control of the FWER under the condition of subset pivotality, a multivariate generalization of pivotality.
-Subset pivotality requires that the joint distribution of any subvector of {it:p}-values remains unaffected by the truth or falsehood of hypotheses corresponding to {it:p}-values not included in the subvector. 
-This condition is satisfied in many settings, including significance testing for coefficients in a general multivariate regression model with possibly non-normal or heteroskedastic errors.
+{p 4 4 2}With valid resampling, the Westfall-Young algorithm provides strong control of the FWER under the condition of subset pivotality, a multivariate generalization of pivotality.
+Subset pivotality requires that the joint distribution of the {it:p}-values for any subset of true null hypotheses be unaffected by whether the remaining hypotheses are true or false.
+This condition is satisfied in many settings, including tests of linear restrictions on coefficients in a general multivariate regression model with possibly non-normal or heteroskedastic errors, provided that the error distribution does not depend on the regression coefficients.
 
 
 {title:Methods and formulas}
@@ -150,14 +181,13 @@ This condition is satisfied in many settings, including significance testing for
 The single-step resampling method, available via the {cmd:singlestep} option, follows Algorithm 2.5 of Westfall and Young (1993). 
 Detailed documentation, including simulation results, can be found online at {browse "https://reifjulian.github.io/wyoung/documentation/wyoung.pdf":https://reifjulian.github.io/wyoung/documentation/wyoung.pdf}.
 
-{p 4 4 2}The Bonferroni-Holm and Sidak-Holm step-down {it:p}-values are calculated as follows. Sort the {it:J} unadjusted {it:p}-values so that {it:p(1)<p(2)<...<p(J)}. 
+{p 4 4 2}The Bonferroni-Holm and Sidak-Holm step-down {it:p}-values are calculated as follows. Sort the {it:J} unadjusted {it:p}-values so that {it:p(1)<=p(2)<=...<=p(J)}. 
 The Bonferroni-Holm adjusted {it:p}-values are calculated as {p(1)*J, max[p(1)*J,p(2)*(J-1)],..., max[p(1)*J,p(2)*(J-1),...,p(J)]}. 
 The Sidak-Holm adjusted {it:p}-values are calculated as {1-(1-p(1))^J, max[1-(1-p(1))^J,1-(1-p(2))^(J-1)],..., max[1-(1-p(1))^J,...,p(J)]}.
 If the calculation yields a value larger than 1, then the adjusted {it:p}-value is set equal to 1.
 
-{p 4 4 2}Following estimation of a model, {cmd:wyoung} obtains unadjusted {it:p}-values from {cmd:r(table)}.
-If {cmd:r(table)} is unavailable, then {cmd:wyoung} calculates a two-tailed p-value using the t-statistic and the residual degrees of freedom (as retrieved from {cmd:e(df_r)}). 
-If the residual degrees of freedom are unavailable, the unadjusted {it:p}-value is calculated by assuming normality.
+{p 4 4 2}Following estimation of a model, {cmd:wyoung} obtains unadjusted {it:p}-values using {help lincom:lincom}.
+If the hypothesis is nonlinear, {cmd:wyoung} uses {help nlcom:nlcom}.
 
 
 {title:Remarks}
@@ -169,6 +199,20 @@ the user should specify the list of models as
 {p 4 4 2}The {cmd:cmd(}{cmd:)} option allows the user to specify different estimation samples for each model when employing Syntax 2. 
 When specifying different samples, you may want to appropriately specify {cmd:strata(}{help varlist:varlist}{cmd:)} to ensure balanced sample
 sizes across bootstraps/permutations.
+
+{p 4 4 2}When using factor variables, specify the base category explicitly if the hypothesis depends on it.
+For example, to compare category 2 with category 0, specify
+{cmd:cmd(regress OUTCOMEVAR ib0.group) familyp(2.group)} instead of
+{cmd:cmd(regress OUTCOMEVAR i.group) familyp(2.group)}.
+With {cmd:i.group}, the default base category can change across resamples.
+Even with {cmd:ib0.group}, if either category is absent from a resample, the intended
+comparison cannot be estimated. Stata may still report a coefficient for {cmd:2.group}
+that represents a different comparison.
+
+{p 4 4 2}In each bootstrap sample, {cmd:wyoung} replaces the cluster IDs to distinguish repeated draws of the same cluster.
+If you also use the original cluster ID in an {cmd:if} condition, as a regressor, or in {cmd:subgroup()},
+first run {cmd:clonevar boot_id = id}. Use {cmd:cluster(boot_id)} in {cmd:wyoung}
+and {cmd:vce(cluster boot_id)} in the model, keeping {cmd:id} for other uses.
 
 
 {title:Citation}
@@ -192,7 +236,7 @@ sizes across bootstraps/permutations.
 
 {p 4 4 2}3. Employ clustered standard errors.
 
-{col 8}{cmd:. {stata wyoung mpg headroom turn, cmd(regress OUTCOMEVAR displacement length, cluster(rep78)) cluster(rep78) familyp(displacement) reps(100) seed(20)}}
+{col 8}{cmd:. {stata wyoung mpg headroom trunk, cmd(regress OUTCOMEVAR displacement length, cluster(turn)) cluster(turn) familyp(displacement) reps(100) seed(20)}}
 
 {p 4 4 2}4. Estimate models separately for the two subgroups defined by {it:foreign} (3 X 2 = 6 hypotheses).
 
@@ -222,7 +266,7 @@ sizes across bootstraps/permutations.
 {col 8}Syntax 2 (identical output):
 {col 8}{cmd:. {stata wyoung, cmd("regress mpg displacement headroom" "regress rep78 displacement headroom" "regress mpg displacement turn"  "regress rep78 displacement turn") familyp(displacement) reps(100) seed(20)}}
 
-{p 4 4 2}9. Perform the Westfall-Young adjustment using permutation with a stratified random sample (3 hypotheses).
+{p 4 4 2}9. Perform the Westfall-Young adjustment using permutation within strata (3 hypotheses).
 
 {col 8}{cmd:. {stata sysuse auto, clear}}
 
@@ -248,9 +292,7 @@ sizes across bootstraps/permutations.
 
 {col 8}{cmd:     {stata gen `shuffled' = `varlist'[`n_init']}}
 
-{col 8}{cmd:     {stata drop `varlist'}}
-
-{col 8}{cmd:     {stata ren `shuffled' `varlist'}}
+{col 8}{cmd:     {stata replace `varlist' = `shuffled'}}
 
 {col 8}{cmd: {stata end }}
 
@@ -265,6 +307,12 @@ sizes across bootstraps/permutations.
 
 {p 4 4 2}Specifying the {cmd: replace} option will replace data in memory with {cmd:wyoung} results.
 In addition, {cmd: wyoung} stores the following in {cmd: r()}:
+
+{p 4 4 2}Scalars
+
+{p 8 8 2}{cmd:r(N_reps)}    {space 2} number of complete replications
+
+{p 8 8 2}{cmd:r(N_misreps)} {space 0} number of incomplete replications (dropped)
 
 {p 4 4 2}Macros
 
@@ -296,6 +344,7 @@ Available from: {browse "https://julianreif.com/research/reif.qje.2019.wellness.
 
 {p 4 4 2}
 {help test:test}, 
-{help anova:anova}
+{help testnl:testnl}, 
+{help pwcompare:pwcompare}
 
 

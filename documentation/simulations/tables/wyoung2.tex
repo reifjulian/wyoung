@@ -16,10 +16,10 @@
 \toprule
 {Adjustment method}&{(1)}&{(2)}&{(3)} \tabularnewline
 \midrule \addlinespace[\belowrulesep]
-Unadjusted&0.652&0.401&0.401 \tabularnewline
-Bonferroni-Holm&0.187&0.049&0.049 \tabularnewline
-Sidak-Holm&0.188&0.049&0.049 \tabularnewline
-Westfall-Young&0.191&0.498&0.046 \tabularnewline
+Unadjusted&0.650&0.409&0.409 \tabularnewline
+Bonferroni-Holm&0.168&0.049&0.049 \tabularnewline
+Sidak-Holm&0.172&0.050&0.050 \tabularnewline
+Westfall-Young&0.169&0.509&0.048 \tabularnewline
 \midrule Num. observations&1,000&1,000&1,000 \tabularnewline
 Num. hypotheses&10&10&10 \tabularnewline
 Model std. errors&Homoskedastic&Clustered&Clustered \tabularnewline
@@ -27,6 +27,6 @@ Cluster bootstrap&N&N&Y \tabularnewline
 \bottomrule \addlinespace[\belowrulesep]
 
 \end{tabularx}
-\\ \parbox{\linewidth}{\footnotesize Notes: Table reports the proportion of 2,000 simulations where at least one null hypothesis in a family of 10 hypotheses was rejected. The difference between columns (1) and (2) is the assumption about the standard errors (homoskedastic or clustered). The difference between columns (2) and (3) is the method of bootstrapping (resampling over individual observations versus clusters), which matters only for the Westfall-Young adjustment. All null hypotheses are true, so lower rejection rates indicate better performance. Each simulation generated 100 panels (clusters) with 10 time periods. The Westfall-Young adjustment is applied using 1,000 bootstraps.}
+\\ \parbox{\linewidth}{\footnotesize Notes: The table reports the proportion of 2,000 simulations with at least one rejection using the strict rule \(p < 0.05\). The difference between columns (1) and (2) is the assumption about the standard errors (homoskedastic or clustered). The difference between columns (2) and (3) is the method of bootstrapping (resampling over individual observations versus clusters), which matters only for the Westfall-Young adjustment. All null hypotheses are true, so the proportions estimate the family-wise error rate at a nominal level of 0.05. Each simulation generated 100 panels (clusters) with 10 time periods. The Westfall-Young adjustment is applied using 1,000 bootstraps.}
 \end{table}
 \end{document}

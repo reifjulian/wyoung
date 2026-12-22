@@ -1,4 +1,5 @@
-*! wyoung 2.0.1 30jan2026 by Julian Reif
+*! wyoung 2.1 22dec2026 by Julian Reif
+* 2.1: requires Stata 16. drops replications with missing p-values. fixed bugs affecting tied p-values and permute(). added eps option. improved speed and precision
 * 2.0.1: fixed bug affecting permute() when performing nonlinear tests
 * 2.0: added permute option (thanks to Adam Sacarny). renamed bootstraps option to reps and set default to 100. fixed factor variables bug
 * 1.3.3: fixed bug where unadjusted p-val was reported assuming normality (affected Stata versions 14 and lower only)
@@ -22,10 +23,10 @@
 
 program define wyoung, rclass
 
-	version 13
+	version 16
 
 	* Syntax 1: one model with multiple outcomes (and possibly multiple controls and subgroups)
-	syntax [varlist(default=none)], cmd(string) familyp(string) [Reps(numlist int max=1 >0) BOOTstraps(numlist int max=1 >0) weights(varlist) noRESAMPling seed(numlist max=1) strata(varlist) cluster(varlist) subgroup(varname numeric) controls(string asis) controlsinteract(string asis) force detail SINGLEstep familypexp permute(varlist) PERMUTEProgram(string) replace]
+	syntax [varlist(default=none)], cmd(string) familyp(string) [Reps(numlist int max=1 >0) BOOTstraps(numlist int max=1 >0) weights(varlist) noRESAMPling seed(numlist max=1) strata(varlist) cluster(varlist) subgroup(varname numeric) controls(string asis) controlsinteract(string asis) force detail SINGLEstep familypexp permute(varlist) PERMUTEProgram(string) POSTRESample(string) eps(real 1e-7) replace]
 
 	local outcome_vars "`varlist'"
 	
@@ -37,6 +38,12 @@ program define wyoung, rclass
 	
 		* If user did NOT use compound double quotes in cmd(), pass through the string asis. This ensures the -tokenize- command below works properly.
 		mata: if( substr(st_local("cmd"),1,1)!=char(96) ) stata("syntax, cmd(string asis) *");;
+
+		* Same for the familyp() option, so that a quoted expression that contains spaces is not split into multiple pieces
+		* Pass through the string asis, and then remove the outer compound double quotes, if present
+		syntax, familyp(string asis) *
+		mata: st_local("familyp",strtrim(st_local("familyp")))
+		mata: if( substr(st_local("familyp"),1,2)==char(96)+char(34) & substr(st_local("familyp"),-2,2)==char(34)+char(39) ) st_local(  "familyp", substr(st_local("familyp"), 3, strlen(st_local("familyp"))-4)  );;
 	}
 		
 	local user_cmd "wyoung `0'"
@@ -56,7 +63,13 @@ program define wyoung, rclass
 	if "`reps'"=="" local reps `bootstraps'
 	if "`reps'`bootstraps'"=="" local reps=100	
 	local N = `reps'
-	
+
+	* Numerical tolerance for comparing resampled p-values to the observed p-value
+	if mi(`eps') | `eps'<0 {
+		di as error "{bf:eps()} must be greater than or equal to zero"
+		exit 198
+	}
+
 	* Seed option
 	if !mi("`seed'") {
 		cap set seed `seed'
@@ -67,29 +80,45 @@ program define wyoung, rclass
 	}
 	
 	* Strata and cluster options
+	if "`resampling'"!="noresampling" {
+		foreach option in strata cluster {
+			foreach v of local `option' {
+				quietly count if mi(`v')
+				if r(N)>0 {
+					if mi("`force'") {
+						di as error "`option' variable " as result "`v'" as error " has missing values; specify {bf:force} to override"
+						exit 459
+					}
+					di as error "Warning: `option' variable " as result "`v'" as error " has missing values" _n
+				}
+			}
+		}
+	}
+
 	if !mi("`strata'") local strata_option "strata(`strata')"
 	
 	if !mi("`cluster'") {
 		local cluster_option "cluster(`cluster')"
 		
-		* Bootstrapping will require a cluster ID variable
+		* Bootstrapping will require a cluster ID variable, which replaces the cluster variable in each bootstrap sample. Only one cluster variable is supported
 		if "`permute'"=="" {
-			tempname id_cluster
+			if `: word count `cluster''>1 {
+				di as error "only one variable may be specified in {bf:cluster()} when bootstrapping"
+				exit 103
+			}
+			tempvar id_cluster
 			local idcluster_option "idcluster(`id_cluster')"
 		}
 		
-		* Permutation var must be constant within strata/cluster groups (within-group stdev should be 0)
+		* Permutation vars must be constant within strata/cluster groups
 		if "`permute'"!="" {
-			tempvar group
-			egen long `group' = group(`strata' `cluster')
 			foreach v of varlist `permute' {
-				qui loneway `permute' `group'
-				if r(sd_w) != 0 & !mi(r(sd_w)) {
-					di as err "permutation variable `permute' is not constant within clusters"
+				cap _wyoung_assert_constant `v', by(`strata' `cluster')
+				if _rc {
+					di as err "permutation variable `v' is not constant within clusters"
 					exit 9
 				}
 			}
-			drop `group'
 		}
 	}
 	
@@ -117,16 +146,27 @@ program define wyoung, rclass
 	
 		* Split out cmd name and cmd options
 		gettoken permutecmd 0: permuteprogram, parse(" ,")
-		syntax [, *]
+		cap syntax [, *]
+		if _rc {
+			di as error "invalid syntax for option permuteprogram(); options must follow a comma, e.g., {bf:permuteprogram(myprogram, myoption)}"
+			exit 198
+		}
 		local permutecmd_options `"`options'"'
 		
-		* Confirm valid program was passed as argument
-		cap which `permute_cmd'
-		if !_rc {
-			qui program list `program_name'
+		* Confirm valid program was passed as argument. The program can be loaded in memory (e.g., defined in a do-file) or stored in an ado-file
+		cap program list `permutecmd'
+		if _rc cap which `permutecmd'
+		if _rc & "`permutecmd'"!="_wyoung_shuffle" {
+			di as error "permuteprogram(): program " as result "`permutecmd'" as error " not found"
+			exit 199
 		}
 	}
 	else local permutecmd _wyoung_shuffle
+
+	if `"`postresample'"'!="" & "`resampling'"=="noresampling" {
+		di as error "cannot specify both postresample() and noresampling"
+		exit 198
+	}
 
 	* Detail options
 	if "`detail'"!="" & "`resampling'"=="noresampling" {
@@ -144,18 +184,26 @@ program define wyoung, rclass
 		}
 		
 		* Ensure subgroups are all integers
-		local subgroup_err_msg = 0
-		cap confirm float var `subgroup'
-		if _rc==0 local subgroup_err_msg = 1
-		cap confirm double var `subgroup'
-		if _rc==0 local subgroup_err_msg = 1
-		if `subgroup_err_msg'==1 {
-			di as error "float or double variables not allowed in option subgroup()"
+		cap assert `subgroup'==int(`subgroup') if !mi(`subgroup')
+		if _rc {
+			di as error "noninteger values not allowed in option subgroup()"
 			exit 109
 		}
 
-		* Subgroup option triggers stratified resampling, unless user overrides
-		if mi("`strata'") local strata_option "strata(`subgroup')"
+		* Automatic stratification by subgroup must keep clusters intact
+		if mi("`strata'") & "`resampling'"!="noresampling" {
+			if !mi("`cluster'") {
+				cap _wyoung_assert_constant `subgroup', by(`cluster')
+				if _rc==9 {
+					di as error "clusters span multiple subgroups"
+					di as error "automatic stratification by subgroup would split clusters"
+					di as error "specify {bf:strata()} explicitly"
+					exit 198
+				}
+				else if _rc error _rc
+			}
+			local strata_option "strata(`subgroup')"
+		}
 		
 		* Subgroup option not allowed with a command that contains an "if" 
 		if strpos(`"`cmd'"', " if ") {
@@ -174,18 +222,23 @@ program define wyoung, rclass
 		exit 198		
 	}	
 	
-	* Cannot specify both CONTROLS and CONTROLVARS
+	* Cannot specify both controls() and controlsinteract()
 	if (`"`controlsinteract'"'!="" & `"`controls'"'!="") {
 		di as error "cannot specify both {cmd:controls()} and {cmd:controlsinteract()}"
 		exit 198
 	}
 	
-	* Controlsinteract option (multiplies number of hypotheses being tested)
+	* Controls options
+	*   controlsinteract(): multiplies number of hypotheses being tested
+	*   controls(): simple 1:1 substitution, no increase in number of hypotheses
 	local num_sets_controls = 1
-	qui if `"`controlsinteract'"'!="" {
+	qui if `"`controlsinteract'`controls'"'!="" {
+		
+		if `"`controlsinteract'"'!="" local controls_optname "controlsinteract"
+		else                          local controls_optname "controls"
 		
 		if mi("`outcome_vars'") {
-			di as error "controlsinteract() option not allowed when employing Syntax 2 of wyoung"
+			di as error "`controls_optname'() option not allowed when employing Syntax 2 of wyoung"
 			exit 198
 		}
 		
@@ -194,59 +247,43 @@ program define wyoung, rclass
 			exit 198
 		}		
 		
-		* Split out the different control sets
-		tokenize `"`controlsinteract'"'
+		* Split out the different control sets. A set can be empty (""), and can include factor variables and time-series operators
+		local controls_rest `"`controlsinteract'`controls'"'
+		mata: st_local("controls_rest",strtrim(st_local("controls_rest")))
+		
+		* Remove the outer compound double quotes, if present
+		mata: if( substr(st_local("controls_rest"),1,2)==char(96)+char(34) & substr(st_local("controls_rest"),-2,2)==char(34)+char(39) ) st_local(  "controls_rest", strtrim(substr(st_local("controls_rest"), 3, strlen(st_local("controls_rest"))-4))  );;
 
 		local k = 0
-		while `"`1'"' != "" {
+		while `"`controls_rest'"' != "" {
 			local k = `k'+1
+			
+			gettoken controls_set controls_rest : controls_rest
 
 			* Perform a full trim to remove leading and trailing spaces
-			mata: st_local("1",strtrim(st_local("1")))
+			mata: st_local("controls_set",strtrim(st_local("controls_set")))
+			mata: st_local("controls_rest",strtrim(st_local("controls_rest")))
 			
-			confirm variable `1'
+			if `"`controls_set'"'!="" {
+				cap fvunab controls_tmp : `controls_set'
+				if _rc {
+					noi di as error "invalid varlist specified in option {cmd:`controls_optname'()}:"
+					fvunab controls_tmp : `controls_set'
+				}
+			}
 
-			local controlvars_`k' `"`1'"'
-			macro shift
+			local controlvars_`k' `"`controls_set'"'
 		}
 		
-		local num_sets_controls = `k'		
+		if "`controls_optname'"=="controlsinteract" local num_sets_controls = `k'
+		else {
+			local tmp : word count `outcome_vars'
+			if `k'!=`tmp' {
+				di as error "Number of varlists in controls() option does not equal the number of outcomes"
+				exit 198
+			}
+		}
 	}
-
-	* Controls option (simple 1:1 substitution, no increase in number of hypotheses)	
-	qui if `"`controls'"'!="" {
-		
-		if mi("`outcome_vars'") {
-			di as error "controls() option not allowed when employing Syntax 2 of wyoung"
-			exit 198
-		}
-		
-		if !strpos("`cmd'"," CONTROLVARS") {
-			di as error "did not specify {it:CONTROLVARS} in option {cmd:cmd()}"
-			exit 198
-		}		
-		
-		* Split out the different control sets
-		tokenize `"`controls'"'
-
-		local k = 0
-		while `"`1'"' != "" {
-			local k = `k'+1
-
-			* Perform a full trim to remove leading and trailing spaces
-			mata: st_local("1",strtrim(st_local("1")))
-			
-			confirm variable `1'
-
-			local controlvars_`k' `"`1'"'
-			macro shift
-		}
-		local tmp : word count `outcome_vars'
-		if `k'!=`tmp' {
-			di as error "Number of varlists in controls() option does not equal the number of outcomes"
-			exit 198
-		}
-	}		
 	
 	******
 	* Syntax 1: user specifies varlist that will replace "OUTCOMEVAR"
@@ -263,8 +300,9 @@ program define wyoung, rclass
 			local num_familypvars : word count `familyp'
 		}
 
-		* Ensure that "OUTCOMEVAR" is present in the command
-		if !strpos("`cmd'"," OUTCOMEVAR ") {
+		* Ensure that "OUTCOMEVAR" is present in the command. It must be a whole word, i.e., not adjacent to a letter, number, or underscore
+		local outcomevar_regex "^(.*[^A-Za-z0-9_])?OUTCOMEVAR([^A-Za-z0-9_].*)?$"
+		if !regexm(`"`cmd'"',"`outcomevar_regex'") {
 			di as error "did not specify {it:OUTCOMEVAR} in option {cmd:cmd()}"
 			exit 198
 		}
@@ -321,20 +359,41 @@ program define wyoung, rclass
 						local controls_`k' "`controls_touse'"
 						
 						* Baseline regression (note: WEIGHTVAR substitution here is an undocumented feature; WEIGHTVAR is numbered from i=1...num_outcomes)
-						local cmdline_`k': subinstr local cmd         "OUTCOMEVAR" "`outcomevar_`k''", word
+						local cmdline_`k' `"`cmd'"'
+						local j = 0
+						while regexm(`"`cmdline_`k''"',"`outcomevar_regex'") & `j'<100 {
+							local cmdline_`k' = regexs(1) + "`outcomevar_`k''" + regexs(2)
+							local j = `j'+1
+						}
 						local cmdline_`k': subinstr local cmdline_`k' "WEIGHTVAR"  "`weightvar_`i''"
 						local cmdline_`k': subinstr local cmdline_`k' "CONTROLVARS"  "`controls_`k''"
 						
-						* Subgroup option: insert an if clause in front of the comma (if present)
+						* Subgroup option: insert an if clause in front of the comma that begins the options (if present)
 						if "`subgroup'"!="" {
 							local tmp `"`cmdline_`k''"'
-							local index_comma = strpos(`"`tmp'"', ",")
+							
+							* Find the first comma that is not inside parentheses or double quotes, e.g., skip the comma in "L(0,1).x". (ASCII codes: 34=double quote, 40=left paren, 41=right paren, 44=comma)
+							local index_comma = 0
+							local paren_depth = 0
+							local in_quotes = 0
+							local c = 0
+							while `c'<strlen(`"`tmp'"') & `index_comma'==0 {
+								local c = `c'+1
+								mata: st_local("char_code", strofreal(ascii(substr(st_local("tmp"),`c',1))))
+								if `char_code'==34               local in_quotes = !`in_quotes'
+								else if `in_quotes'              continue
+								else if `char_code'==40          local paren_depth = `paren_depth'+1
+								else if `char_code'==41          local paren_depth = `paren_depth'-1
+								else if `char_code'==44 & `paren_depth'<=0 local index_comma = `c'
+							}
+							
 							if `index_comma'==0 {
 								local cmd_part1 `"`tmp'"'
+								local cmd_part2 ""
 							}
 							else {
-								mata: st_local("cmd_part1", substr(st_local("tmp"), 1, strpos(st_local("tmp"), ",")-1))
-								mata: st_local("cmd_part2", substr(st_local("tmp"), strpos(st_local("tmp"), ","), .))
+								mata: st_local("cmd_part1", substr(st_local("tmp"), 1, `index_comma'-1))
+								mata: st_local("cmd_part2", substr(st_local("tmp"), `index_comma', .))
 							}
 
 							local cmdline_`k' `"`cmd_part1' if `subgroup'==`subgroup_touse'`cmd_part2'"'
@@ -414,20 +473,22 @@ program define wyoung, rclass
 
 	qui forval k = 1/`K' {
 
-		if "`subgroup'"!="" & mod(`k',`num_outcomes')==1                         noi di as text _n "subgroup: " as result `"`subgroup_`k''"'
-		else if (`num_outcomes'==0 | mod(`k',`num_outcomes')==1)                 noi di as text ""
-		if `num_outcomes'==0 | mod(`k',`num_outcomes')==1                        noi di as text "familyp: " as result `"`familyp_`k''"'
-		if `"`controlsinteract'"'!="" & (`num_outcomes'==0 | mod(`k',`num_outcomes')==1) noi di as text "controls: " as result `"`controls_`k''"'
+		* Display headers at the start of each set of outcomes (num_outcomes = 0 indicates syntax 2, where headers are displayed for every model)
+		local header = inlist(`num_outcomes',0,1) | mod(`k',`num_outcomes')==1
+		if "`subgroup'"!="" & `header'            noi di as text _n "subgroup: " as result `"`subgroup_`k''"'
+		else if `header'                          noi di as text ""
+		if `header'                               noi di as text "familyp: " as result `"`familyp_`k''"'
+		if `"`controlsinteract'"'!="" & `header'  noi di as text "controls: " as result `"`controls_`k''"'
 		
 		noi di in yellow _skip(4) `"`cmdline_`k''"'
 	
-		tempname p_`k' ystar_`k'
+		tempname p_`k' pstar_`k'
 
 		* Run regression k
 		`cmdline_`k''
 		
 		local N_`k' = e(N)
-		if "`e(vce)'"=="cluster" local vce_cluster 1
+		if "`e(vce)'"=="cluster" | !mi("`e(clustvar)'") local vce_cluster 1
 		if !mi("`e(depvar)'") local outcomevar_`k' "`e(depvar)'"
 		
 		* Calculate _b, _se, and the associated unadjusted p-val using lincom (or nlcom if _rc==131, which indicates nonlinearity)
@@ -466,24 +527,13 @@ program define wyoung, rclass
 		}		
 		
 		if `p_`k''==. {
-
-			local tstat = abs(`beta_`k'' / `stderr_`k'')
-			
-			* Calculate p-val using degrees of freedom from e(df_r), if it exists. Else assume normality
-			cap local df = `e(df_r)'
-			cap confirm number `df'
-			if !_rc scalar `p_`k'' = tprob(`df', abs(`tstat'))
-			else    scalar `p_`k'' = 2*(1-normprob(abs(`tstat')))
-
-			if `p_`k''==. {
-				noi di as error "p-value not available and could not be calculated when running the command " as result `"`cmdline_`k''"'
-				exit 504
-			}
+			noi di as error "p-value not available when running the command " as result `"`cmdline_`k''"'
+			exit 504
 		}
 	}
 
-	* Issue error if user is estimating a model with clustered standard errors AND did not specify a resampling cluster (unless force option specified)
-	if "`vce_cluster'"=="1" & mi("`cluster'") {
+	* Issue error if user is estimating a model with clustered standard errors AND did not specify a resampling cluster (unless force option specified). Not relevant if there is no resampling
+	if "`vce_cluster'"=="1" & mi("`cluster'") & "`resampling'"!="noresampling" {
 		if mi("`force'") {
 			di as error "estimating model with clustered standard errors, but {bf:cluster()} option was not specified; specify {bf:force} to override"
 			exit 198
@@ -506,6 +556,22 @@ program define wyoung, rclass
 		***
 		* Step 2(a). Loop over each sample i and calculate pstar's
 		***
+		
+		* Order the hypotheses so that those sharing the same command are adjacent. This allows each distinct model to be estimated only once per sample
+		local k_order ""
+		forval k = 1/`K' {
+			if strpos(" `k_order' "," `k' ") continue
+			local k_order `k_order' `k'
+			forval j = `=`k'+1'/`K' {
+				if `"`cmdline_`j''"'==`"`cmdline_`k''"' & !strpos(" `k_order' "," `j' ") local k_order `k_order' `j'
+			}
+		}
+		
+		* Results from each sample are posted to a file
+		tempname bs_post
+		if !mi("`detail'") postfile `bs_post' float(i k) double(pstar p) long(N) using "`bs'"
+		else               postfile `bs_post' float(i k) double(pstar p)          using "`bs'"
+		
 		qui forval i = 1/`N' {
 
 			* Do a permutation, OR draw a random sample with replacement
@@ -517,19 +583,36 @@ program define wyoung, rclass
             else {
                 bsample, `strata_option' `cluster_option' `idcluster_option'
 				
+				* Replace the cluster variable with the new cluster ID, keeping its position in the dataset
 				if "`cluster'"!="" {
+					order `id_cluster', before(`cluster')
 					drop `cluster'
 					ren `id_cluster' `cluster'
 				}				
             }
 
-			* Calculate pstar for each model, using test or testnl
-			qui forval k = 1/`K' {
-
-				cap `cmdline_`k''
+			* Prepare the resampled data once for all models
+			if `"`postresample'"'!="" {
+				cap noi qui `postresample'
 				if _rc {
-					noi di as error _n "The following error occurred when running the command " as result `"`cmdline_`k''"' as error " on a bootstrap/permutation sample:"
-					error _rc
+					local rc = _rc
+					noi di as error `"postresample() failed in replication `i': `postresample'"'
+					exit `rc'
+				}
+			}
+
+			* Calculate pstar for each model, using test or testnl
+			local cmdline_prev ""
+			qui foreach k of local k_order {
+
+				* Estimate the model, unless it is the same model that was just estimated
+				if `"`cmdline_`k''"'!=`"`cmdline_prev'"' {
+					cap `cmdline_`k''
+					if _rc {
+						noi di as error _n "The following error occurred when running the command " as result `"`cmdline_`k''"' as error " on a bootstrap/permutation sample:"
+						error _rc
+					}
+					local cmdline_prev `"`cmdline_`k''"'
 				}
 				local Ni_`k' = e(N)
 
@@ -549,50 +632,67 @@ program define wyoung, rclass
 					noi di as error _n "The following error occurred when running the command " as result `"test `familyp_`k'' == `complete_null'"' as error " on a bootstrap/permutation sample:"
 					test `familyp_`k'' == `complete_null'
 				}
-				local pstar_`k' = r(p)
+				scalar `pstar_`k'' = r(p)
 			}
 			
 			* Store results from each model k
-			drop _all
-			set obs `K'
-			gen i = `i'
-			gen k = _n
-			gen pstar = .
-			gen p = .
-			if !mi("`detail'") gen N = .
-			qui forval k = 1/`K' {
-				replace pstar = `pstar_`k'' in `k'
-				replace p  = `p_`k'' in `k'
-				if !mi("`detail'") replace N = `Ni_`k'' in `k'
+			forval k = 1/`K' {
+				if !mi("`detail'") post `bs_post' (`i') (`k') (`pstar_`k'') (`p_`k'') (`Ni_`k'')
+				else               post `bs_post' (`i') (`k') (`pstar_`k'') (`p_`k'')
 			}
-			
-			if `i'>1 append using "`bs'"
-			save "`bs'", replace
 			
 			restore, preserve
 		}
+		postclose `bs_post'
 
 		***
 		* Calculate Westfall-Young adjusted p-vals
 		***
 		use "`bs'", clear
 
-		* Step 2(b). Enforce monotonicity with successive minima to produce step-down p-values. Include k in the sort to break ties.
-		gsort i -p k	
-		qui by i: gen qstar = pstar if _n==1
+		* A resampled p-value is missing when it cannot be calculated (e.g., the coefficient is omitted from the model in that sample).
+		* Following -bootstrap-, drop these incomplete replications and base the adjusted p-values on the complete replications only.
+		qui gen byte pstar_missing = mi(pstar)
+		sort i k
+		qui by i: egen byte incomplete = max(pstar_missing)
+		qui count if incomplete==1 & k==1
+		local N_misreps = r(N)
+		local N_reps = `N' - `N_misreps'
+		if `N_misreps'>0 {
+
+			if `N_reps'==0 {
+				noi di as error _n "p-values could not be calculated in any of the `N' replications"
+				exit 504
+			}
+
+			noi di as error _n "Warning: one or more p-values could not be calculated in `N_misreps' of `N' replications; adjusted p-values are based on the `N_reps' complete replications"
+			qui forval k = 1/`K' {
+				count if pstar_missing==1 & k==`k'
+				if r(N)>0 noi di as text "    p-value missing in " as result r(N) as text " replications: " as result `"`cmdline_`k''"' as text ", familyp: " as result `"`familyp_`k''"'
+			}
+
+			qui drop if incomplete==1
+		}
+		drop pstar_missing incomplete
+
+		* Step 2(b). Enforce monotonicity with successive minima to produce step-down p-values. Include -k in the sort to break ties in the same order as in step 5 ("sort p k").
+		gsort i -p -k
+		qui by i: gen double qstar = pstar if _n==1
 		qui by i: replace qstar = min(qstar[_n-1],pstar) if _n>1
 		
 		* Define minimum for single-step p-value
-		qui by i: egen qstar1 = min(pstar)
+		qui by i: egen double qstar1 = min(pstar)
 		
 		if !mi("`detail'") local Nstats "(mean) Navg=N (min) Nmin=N (max) Nmax=N"
 
 		* Steps 3 and 4. Calculate step-down and single-step Westfall-Young adjusted p-value
-		qui gen counter  = qstar <=p
-		qui gen counter1 = qstar1<=p
+		* A resampled p-value that should equal the observed p-value exactly (e.g., a permutation that reproduces the observed assignment) can differ from it in the last bits.
+		* Count these ties by using a relative tolerance, which, unlike an absolute tolerance, does not merge distinct small p-values.
+		qui gen byte counter  = qstar <=p*(1+`eps')
+		qui gen byte counter1 = qstar1<=p*(1+`eps')
 		collapse (sum) counter* `Nstats', by(k) fast
-		qui gen pwyoung  = counter /`N'
-		qui gen pwyoung1 = counter1/`N'
+		qui gen double pwyoung  = counter /`N_reps'
+		qui gen double pwyoung1 = counter1/`N_reps'
 		drop counter*
 		
 		assert pwyoung<=pwyoung1
@@ -614,9 +714,9 @@ program define wyoung, rclass
 	qui gen double stderr = .
 	qui gen double p = .
 	qui gen familyp = ""
-	if !mi("`subgroup'") qui gen subgroup = .
+	if !mi("`subgroup'") qui gen double subgroup = .
 	if !mi(`"`controlsinteract'"') qui gen controlspec = ""
-	if !mi("`detail'") qui gen N = .
+	if !mi("`detail'") qui gen long N = .
 
 	qui forval k = 1/`K' {
 		replace model = `"`cmdline_`k''"'      if k==`k'
@@ -636,14 +736,16 @@ program define wyoung, rclass
 	qui cap replace pwyoung1 = max(pwyoung1[_n-1] ,pwyoung1)  if _n>1
 
 	* Calculate Holm-Bonferroni and Holm-Sidak step-down corrections
-	tempname j
+	tempvar j
 	qui gen `j' = _N-_n+1
 	
 	qui gen double pbonf = min(p*`j',1) if _n==1
 	qui replace    pbonf = min(max(p*`j',pbonf[_n-1]),1) if _n>1
 
-	qui gen double psidak = min((1-(1-p)^(`j')),1) if _n==1
-	qui replace    psidak = min(max((1-(1-p)^(`j')),psidak[_n-1]),1) if _n>1
+	* Note: 1-(1-p)^j is calculated as -expm1(j*ln1m(p)), which is accurate for very small values of p
+	* Handle p=1 explicitly because ln1m(1) returns missing
+	qui gen double psidak = cond(p==1, 1, -expm1(`j'*ln1m(p)))
+	qui replace    psidak = max(psidak,psidak[_n-1]) if _n>1
 	
 	if !mi("`detail'") local Ns "N Navg Nmin Nmax"
 	if !mi("`subgroup'") local subgroup subgroup
@@ -668,7 +770,7 @@ program define wyoung, rclass
 	* Single-step values
 	if !mi("`singlestep'")  {
 		gen double pbonf1 = min(`K'*p,1)
-		gen double psidak1 = 1-((1-p)^`K')
+		gen double psidak1 = cond(p==1, 1, -expm1(`K'*ln1m(p)))
 		label var pbonf1 "Bonferroni p-value (single-step)"
 		label var psidak1 "Sidak p-value (single-step)"
 	}
@@ -681,21 +783,45 @@ program define wyoung, rclass
 	
 	mkmat coef stderr p*, matrix(`mat')
 	
+	* Label the rows of the matrix with outcome:familyp, when these are valid matrix row names (e.g., familyp is not an expression)
+	local rownames ""
+	local roweqs ""
+	forval k = 1/`K' {
+		local rownames `"`rownames' `familyp_`k''"'
+		local roweqs "`roweqs' `outcomevar_`k''"
+	}
+	if `: word count `rownames''==`K' cap matrix rownames `mat' = `rownames'
+	if `: word count `roweqs''==`K'   cap matrix roweq    `mat' = `roweqs'
+	
 	if "`replace'"=="replace" restore, not
 	
 	******
-	* Return values
+	* Return values. Clear e(), which otherwise contains the last model that was estimated
 	******
+	ereturn clear
 	return matrix table `mat'
-	
+
+	if "`resampling'"!="noresampling" {
+		return scalar N_reps = `N_reps'
+		return scalar N_misreps = `N_misreps'
+	}
+
 	return local cmdline `user_cmd'
 	return local cmd wyoung
+end
+
+* Assert that a variable is constant within groups. sortpreserve leaves the sort order of the data unchanged, which matters because resampling results depend on it
+program define _wyoung_assert_constant, sortpreserve
+
+	syntax varname, by(varlist)
+
+	bysort `by' (`varlist'): assert `varlist'[1]==`varlist'[_N]
 end
 
 * Default permutation program
 program define _wyoung_shuffle
 
-	syntax varlist(min=1) [, strata(varname) cluster(varname)]
+	syntax varlist(min=1) [, strata(varlist) cluster(varlist)]
 
 	tempvar randsort clfirst n_init
 
@@ -716,78 +842,24 @@ program define _wyoung_shuffle
 	* Reshuffle these first observations within strata, and take the treatment status from the observation which was at this position before
 	gen double `randsort' = runiform()
 	sort `strata' `clfirst' `randsort', stable
+	local j = 0
 	foreach var in `varlist' {		
-		tempvar new`var'
+		local j = `j'+1
+		tempvar new`j'
 		local type : type `var'
-		by `strata' `clfirst': gen `type' `new`var'' = `var'[`n_init']
+		by `strata' `clfirst': gen `type' `new`j'' = `var'[`n_init']
 	}
 	
 	* Copy treatment status to all observations in the same cluster
 	sort `strata' `cluster' `clfirst', stable
+	local j = 0
 	foreach var in `varlist' {
-		by `strata' `cluster': replace `new`var'' = `new`var''[_n-1] if mi(`new`var'')
-		drop `var'
-		ren `new`var'' `var'
+		local j = `j'+1
+		by `strata' `cluster': replace `new`j'' = `new`j''[_n-1] if mi(`new`j'')
+		replace `var' = `new`j''
+		drop `new`j''
 	}
 end
-
-/* EXAMPLE SHUFFLES (QC code)
-
-* Simple shuffle
-set seed 21
-qui forval x = 1/100 {
-	noi di "`x'"
-	set seed `x'
-sysuse auto, clear
-label drop origin
-gen cluster = floor(mpg/5)
-gen strata = floor(mod(_n,7))
-drop price-gear_ratio
-gen foreign0 = foreign
-
-_wyoung_shuffle foreign
-egen sum1 = sum(foreign0)
-egen sum2 = sum(foreign)
-assert sum1==sum2
-drop sum* foreign
-gen foreign = foreign0
-
-
-* Stratified shuffle
-_wyoung_shuffle foreign, strata(strata)
-sort strata
-by strata: egen sum1 = sum(foreign0)
-by strata: egen sum2 = sum(foreign)
-assert sum1==sum2
-drop sum* strata foreign foreign0
-
-* Cluster shuffle
-bysort cluster: gen byte t = round(uniform()) if _n==1
-by cluster: egen foreigncl = mean(t)
-gen foreigncl0 = foreigncl
-drop t
-preserve
-
-_wyoung_shuffle foreigncl, cluster(cluster)
-bysort cluster: keep if _n==1
-egen sum1 = sum(foreigncl0)
-egen sum2 = sum(foreigncl)
-assert sum1==sum2
-drop sum*
-restore
-
-* Stratified clustered shuffle
-bysort cluster: gen byte t = round(uniform()) if _n==1
-by cluster: egen stratacl = mean(t)
-drop t
-_wyoung_shuffle foreigncl, cluster(cluster) strata(stratacl)
-bysort cluster: keep if _n==1
-bysort stratacl: egen sum1 = sum(foreigncl0)
-bysort stratacl: egen sum2 = sum(foreigncl)
-assert sum1==sum2
-	}
-*/
-
 
 program _wyoung_fvexpandnobase
     

@@ -1,6 +1,7 @@
 v 3
 d wyoung. Control the family-wise error rate when performing multiple hypothesis tests.
 d Julian Reif, University of Illinois (jreif@illinois.edu)
+d Distribution-Date: 20261222
 
 f /src/wyoung.ado
 f /src/wyoung.sthlp
