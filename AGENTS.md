@@ -29,7 +29,7 @@ Simulations test 11 scenarios (normal, subgroup, lognormal, correlated, cluster,
 
 ## Repository Structure
 
-- `src/wyoung.ado` - Main command implementation (~800 lines, 4 Stata programs)
+- `src/wyoung.ado` - Main command implementation (~900 lines, 4 Stata programs)
 - `src/wyoung.sthlp` - Stata help file (SMCL format)
 - `test/wyoung_tests.do` - Comprehensive test suite
 - `test/compare/` - Reference datasets for test validation

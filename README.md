@@ -1,6 +1,6 @@
 # WYOUNG: control the family-wise error rate when performing multiple hypothesis tests
 
-- Current version: `2.1 19dec2026`
+- Current version: `2.1 22dec2026`
 - Jump to: [`overview`](#overview) [`installation`](#installation) [`examples`](#examples) [`update history`](#update-history) [`citation`](#citation) 
 
 -----------
@@ -111,7 +111,7 @@ Additional examples, including clustered standard errors and different controls 
 * **2.1**
   - `wyoung` now requires Stata version 16 or later
   - replications where a p-value cannot be calculated are now dropped, with a warning. previously they were counted as non-rejections
-  - fixed handling of tied p-values
+  - fixed handling of tied p-values. added `eps()` option, which sets the numerical tolerance for counting tied p-values
   - fixed bugs affecting `permute()` when specifying multiple variables with `cluster()`, multiple `strata()` or `cluster()` variables, or long variable names
   - clustered standard errors are now detected for commands such as `ivreg2`. bootstrap `cluster()` accepts one variable
   - `controls()` and `controlsinteract()` now support factor variables and empty sets. `subgroup()` supports integer-valued float variables
